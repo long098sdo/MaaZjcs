@@ -52,15 +52,16 @@ def read_slider(context, frame):
 def choose_slider(context, controller, frame, slider, fixed_count):
     count, limit, box = slider
     cost, available = read_ratio(context, frame, 'EnergyCostNumbers')
-    if not 0 < count <= 300 or cost <= 0 or cost % count or available > 300:
+    if not 0 < count <= 300 or cost <= 0 or cost % count or available > 9999:
         raise RuntimeError('新版托管的次数和预计消耗不一致')
     unit = cost // count
     affordable = available // unit
-    if limit != affordable or count > max(1, limit):
+    if limit <= 0 or limit > affordable or count > max(1, limit):
         raise RuntimeError(f'次数上限与体力不符：上限{limit}次，体力可用{affordable}次')
-    target = affordable if fixed_count is None else fixed_count
-    if target > affordable:
-        raise RuntimeError(f'当前体力只够托管{affordable}次，设置为{target}次')
+    effective_max = min(affordable, limit)
+    target = effective_max if fixed_count is None else fixed_count
+    if target > effective_max:
+        raise RuntimeError(f'当前体力只够托管{effective_max}次，设置为{target}次')
     while count != target and target > 0:
         take_max = target == limit
         x = 597 if take_max else 542 if target > count else 125
@@ -106,7 +107,7 @@ class EnergySelectAll(CustomAction):
                 return set_count(context, controller, fixed)
             if not set_count(context,controller,1): return False
             unit,available=read_ratio(context,_capture(controller),'EnergyCostNumbers')
-            if unit<=0 or available>300: raise RuntimeError('体力数据超出范围')
+            if unit<=0 or available>9999: raise RuntimeError('体力数据超出范围')
             plans[argv.task_detail.task_id]={'before':available,'unit':unit,'cost':0,'all':True}
             if unit>available:
                 print(f'[体力复核] 当前{available}，单次需{unit}，不启动托管',flush=True)
@@ -134,7 +135,7 @@ class EnergyRecordPlan(CustomAction):
     def run(self,context,argv):
         try:
             cost,available=read_ratio(context,_capture(ContextController(context)),'EnergyCostNumbers')
-            if not 0<cost<=available<=300: return False
+            if not 0<cost<=available<=9999: return False
             plan=plans.get(argv.task_detail.task_id,{})
             plan.update(before=available,cost=cost)
             plans[argv.task_detail.task_id]=plan
@@ -149,7 +150,7 @@ class EnergyVerifyConsumption(CustomAction):
             plan=plans.get(argv.task_detail.task_id)
             if not plan: raise RuntimeError('没有本轮启动前的体力记录')
             remaining,maximum=read_ratio(context,_capture(ContextController(context)),'EnergyMainNumbers')
-            if maximum!=300: raise RuntimeError('主界面体力上限无法确认')
+            if not 200 <= maximum <= 2000: raise RuntimeError('主界面体力上限无法确认')
             # Allow at most three regenerated points during the bounded wait.
             if plan['before']-remaining<max(0,plan['cost']-3):
                 raise RuntimeError(f'实际体力减少不足：{plan["before"]}→{remaining}，计划{plan["cost"]}')
@@ -211,7 +212,7 @@ class EnergyWaitConsumption(CustomAction):
                 remaining,maximum=read_ratio(context,frame,'EnergyMainNumbers')
                 enough=plan['before']-remaining>=max(0,plan['cost']-3)
                 exhausted=not plan.get('all') or remaining<plan['unit']+3
-                if maximum==300 and enough and exhausted:
+                if 200 <= maximum <= 2000 and enough and exhausted:
                     print('[体力复核] 已达到计划消耗，才允许返回主界面',flush=True)
                     return True
                 print(f'[体力复核] 采集未结束，当前剩{remaining}，继续等待不切页',flush=True)
@@ -221,7 +222,7 @@ class EnergyWaitConsumption(CustomAction):
                 continue
             unchanged = unchanged + 1 if remaining == last_remaining else 0
             last_remaining = remaining
-            if (maximum == 300 and plan.get('all') and not resumed and unchanged >= 3
+            if (200 <= maximum <= 2000 and plan.get('all') and not resumed and unchanged >= 3
                     and plan['unit'] + 3 <= remaining < plan['before']):
                 try:
                     resumed = self.resume_idle_collection(context, controller, frame, remaining, plan)

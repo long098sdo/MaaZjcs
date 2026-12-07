@@ -321,7 +321,7 @@ class CommissionSafe(CustomAction):
         else:valid_amount=values==[str(total-done)]
         if 0 <= available < cost and cost > 0:
             raise RuntimeError(f'体力不足：托管需要{cost}点，当前只有{available}点；请将委托排在耗尽体力的任务之前')
-        if not (0<=done<total==map_total and 0<cost<=available<=300 and valid_amount):
+        if not (0<=done<total==map_total and 0<cost<=available<=9999 and valid_amount):
             raise RuntimeError(f'托管进度、数量或体力不明确：{done}/{total}，{cost}/{available}，{values}')
         start=self.wait(ctx,controller,'CommissionCollectStart' if collect else 'CommissionHostStart')
         bx,by,bw,bh=rect(start.box)
