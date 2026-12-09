@@ -7,6 +7,10 @@
                 "custom_action_param": { "task": "领取床", "operation": "reset" }
             }
         },
+        "next": ["BedEnsureHome"]
+    },
+    "BedEnsureHome": {
+        "action": {"type":"Custom","param":{"custom_action":"navigation_guard"}},
         "next": [
             "[JumpBack]CancelFortuneFruitSpend",
             "[JumpBack]LeaveCurrentPage",
@@ -86,6 +90,7 @@
         },
         "next": [
             "[JumpBack]CloseGift",
+            "BedClaimProduction",
             "FreeAcceleration",
             "BedAlreadyCompleted",
             "OpenBed",
@@ -93,6 +98,25 @@
         ],
         "post_delay": 2000,
         "max_hit": 3
+    },
+    "BedProductionPanel": {
+        "recognition": {"type":"And","param":{"all_of":[
+            {"recognition":{"type":"OCR","param":{"roi":[49,435,122,72],"expected":["^床$"]}}},
+            {"recognition":{"type":"OCR","param":{"roi":[52,759,225,82],"expected":["产出进度"]}}}
+        ]}}
+    },
+    "BedProductionRed": {
+        "recognition": {"type":"TemplateMatch","param":{"roi":[396,797,55,55],"template":"lint/red_lint.png","threshold":0.72}}
+    },
+    "BedClaimProduction": {
+        "recognition": {"type":"And","param":{"all_of":[
+            {"recognition":{"type":"OCR","param":{"roi":[52,759,225,82],"expected":["产出进度"]}}},
+            {"recognition":{"type":"TemplateMatch","param":{"roi":[396,797,55,55],"template":"lint/red_lint.png","threshold":0.72}}}
+        ]}},
+        "action": {"type":"Click","param":{"target":[348,870,24,24]}},
+        "next": ["ReceiveBedPrize", "FreeAcceleration", "BedAlreadyCompleted"],
+        "post_delay": 1200,
+        "max_hit": 1
     },
     "FreeAcceleration": {
         "recognition": {
@@ -172,17 +196,18 @@
     },
     "BedAlreadyCompleted": {
         "recognition": {
-            "type": "OCR",
-            "param": { "expected": ["全局加速"] }
+            "type": "And",
+            "param": {"all_of":[
+                {"recognition":{"type":"OCR","param":{"roi":[180,995,360,83],"expected":["^全局加速$"]}}},
+                {"recognition":{"type":"OCR","param":{"roi":[52,759,225,82],"expected":["产出进度"]}}}
+            ]}
         },
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "verification_checkpoint",
-                "custom_action_param": { "task": "领取床", "operation": "mark", "checkpoint": "床奖励已领取或当前无免费次数" }
-            }
-        },
-        "next": ["CloseBedPage"]
+        "next": ["BedNoProductionRed"]
+    },
+    "BedNoProductionRed": {
+        "recognition": {"type":"TemplateMatch","param":{"roi":[396,797,55,55],"template":"lint/red_lint.png","threshold":0.72}},
+        "inverse": true,
+        "next": ["MarkBedCompleted"]
     },
     "MarkBedCompleted": {
         "action": {

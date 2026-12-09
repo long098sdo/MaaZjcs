@@ -114,6 +114,7 @@
     "GroceriesPurchase": {
         "max_hit": 120,
         "next": [
+            "CancelStoreGoldOffer",
             "GroceryInsufficientGold",
             "[JumpBack]GrocerySlot1",
             "[JumpBack]GrocerySlot2",
@@ -128,6 +129,23 @@
             "[JumpBack]GroceriesRefresh",
             "Treasure"
         ]
+    },
+    "CancelStoreGoldOffer": {
+        "recognition": {
+            "type": "And",
+            "param": {
+                "box_index": 2,
+                "all_of": [
+                    {"recognition":{"type":"OCR","param":{"roi":[255,320,215,82],"expected":["^购买罗拉(?:金币)?$"]}}},
+                    {"recognition":{"type":"OCR","param":{"roi":[186,579,149,77],"expected":["^总计购买$"]}}},
+                    {"recognition":{"type":"OCR","param":{"roi":[155,757,154,115],"expected":["^取消$"]}}}
+                ]
+            }
+        },
+        "action": {"type":"Click"},
+        "post_delay": 1000,
+        "next": ["LeaveCurrentPage"],
+        "focus": {"Node.Action.Starting":{"content":"已识别购买罗拉金币弹窗，点击取消并结束本轮商店任务","display":["log","toast"]}}
     },
     "GroceryInsufficientGold": {
         "recognition": {
@@ -225,6 +243,7 @@
     "TreasurePurchase": {
         "max_hit": 20,
         "next": [
+            "CancelStoreGoldOffer",
             "TreasureInsufficientGold",
             "[JumpBack]TreasureSlot1",
             "[JumpBack]TreasureSlot2",

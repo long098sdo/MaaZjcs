@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from maa.custom_action import CustomAction
 from collab_activity import ContextController,_capture
 from navigation_guard import click_box, locate
-from energy_verified import read_ratio
+from energy_verified import read_ratio, SUPPORTED_STAMINA_LIMITS
 
 def rect(box):
     return (box.x,box.y,box.w,box.h) if hasattr(box,'x') else tuple(box)
@@ -15,7 +15,7 @@ def count_from_text(value):
     if len(matches)!=1:raise RuntimeError('免费次数无法确认')
     return int(matches[0])
 
-def read_commission_progress(ctx, frame, node, pipeline_override=None):
+def read_commission_progress(ctx, frame, node, pipeline_override=None, *, fallback_override=None):
     """Read progress even when OCR includes the nearby progress label."""
     detail=ctx.run_recognition(node,frame,pipeline_override) if pipeline_override else ctx.run_recognition(node,frame)
     pairs=[]
@@ -25,6 +25,8 @@ def read_commission_progress(ctx, frame, node, pipeline_override=None):
             value = re.sub(r'[.．。]$', '', value)
         match=re.fullmatch(r'(?:(?:当前数量|击杀数量|数量|量)[:：]?)?(\d{1,2})[/／](\d{1,2})',value)
         if match:pairs.append(tuple(map(int,match.groups())))
+    if not pairs and fallback_override is not None:
+        return read_commission_progress(ctx, frame, node, fallback_override)
     if len(set(pairs))!=1:raise RuntimeError('委托进度无法唯一识别')
     return pairs[0]
 
@@ -36,7 +38,9 @@ def map_tracker(ctx, frame):
     center = x + width // 2, y + height // 2
     node = 'CommissionMapProgress'
     override = {node: {'recognition': {'param': {'roi': [93, center[1] - 19, 54, 39]}}}}
-    done, total = read_commission_progress(ctx, frame, node, override)
+    # A tighter vertical crop keeps the slash from being read as a digit.
+    fallback = {node: {'recognition': {'param': {'roi': [93, center[1] - 14, 54, 27]}}}}
+    done, total = read_commission_progress(ctx, frame, node, override, fallback_override=fallback)
     if not 0 <= done <= total <= 20 or total == 0:
         raise RuntimeError(f'地图委托进度不合理：{done}/{total}')
     return done, total, center
@@ -81,32 +85,6 @@ def verify_bounty_consistency(titles, badges):
         visual=has_bounty_badge(title,[b for b in badges if getattr(b,'source',None)=='visual'])
         if text!=visual:raise RuntimeError('重金标识识别不一致，停止以保留免费次数')
 
-def clipped_previous_submit(badge, titles):
-    """Reject a top-edge yellow strip belonging to the preceding card row."""
-    bx,by,_,_=rect(badge.box)
-    if getattr(badge,'source',None)!='visual' or by!=155:return False
-    distances=[rect(t.box)[1]-by for t in titles
-               if (rect(t.box)[0]<360)==(bx<360) and rect(t.box)[1]>by]
-    return bool(distances and 55<min(distances)<=100)
-
-def relocate_choice(choice, kind, titles, buttons, badges):
-    """Re-identify the selected card after scrolling, never click saved pixels."""
-    _,old_x,old_y,wanted=choice
-    matches=[]
-    for item in titles:
-        tx,ty,tw,th=rect(item.box)
-        if str(item.text)!=wanted or (tx<360)!=(old_x<360):continue
-        for button in buttons:
-            bx,by,bw,bh=rect(button.box)
-            if (bx<360)!=(tx<360) or not 210<by-ty<350 or not 450<=by<=1110:continue
-            x,y=bx+bw//2,by+bh//2
-            if abs(y-old_y)>120:continue
-            flagged=has_bounty_badge(item,badges)
-            if flagged!=('重金' in kind):continue
-            matches.append((x,y))
-    if len(matches)!=1:raise RuntimeError('复位后无法唯一确认同一委托卡片，停止')
-    return (kind,*matches[0],wanted)
-
 def confirm_current_choice(kind, x, y, title, titles, buttons, badges):
     """Identify the same card on the current frame and click its current button.
 
@@ -128,6 +106,47 @@ def confirm_current_choice(kind, x, y, title, titles, buttons, badges):
         matches.append((cx,cy))
     if len(matches)!=1:raise RuntimeError('委托按钮或卡片发生变化，无法唯一确认')
     return matches[0]
+
+def commission_buttons(title, buttons):
+    tx, ty, _, _ = rect(title.box)
+    return [
+        button for button in buttons
+        if (rect(button.box)[0] < 360) == (tx < 360)
+        and 450 <= rect(button.box)[1] <= 1110
+        and 210 < rect(button.box)[1] - ty < 350
+    ]
+
+
+def commission_choice(title, button, badges, *, travel):
+    bounty = has_bounty_badge(title, badges)
+    if travel:
+        kind = '前往重金' if bounty else '前往普通'
+    else:
+        kind = '重金悬赏' if bounty else '普通委托'
+    x, y, width, height = rect(button.box)
+    return kind, x + width // 2, y + height // 2, str(title.text)
+
+
+def first_commission_choice(titles, submits, forwards, badges):
+    if not titles:
+        raise RuntimeError('未识别到列表顶部的委托卡片')
+
+    # The bounty banner pushes the title down within its row.
+    top = min(rect(title.box)[1] for title in titles)
+    left_cards = [
+        title for title in titles
+        if rect(title.box)[0] < 360 and rect(title.box)[1] <= top + 55
+    ]
+    if len(left_cards) != 1:
+        raise RuntimeError('无法唯一确认列表左上第一张委托卡片')
+    title = left_cards[0]
+    submit_buttons = commission_buttons(title, submits)
+    forward_buttons = commission_buttons(title, forwards)
+    if len(submit_buttons) + len(forward_buttons) != 1:
+        raise RuntimeError('第一张委托卡片的操作无法唯一确认')
+    buttons = forward_buttons or submit_buttons
+    return commission_choice(title, buttons[0], badges, travel=bool(forward_buttons))
+
 
 class CommissionSafe(CustomAction):
     def after_submission(self,ctx,controller,before):
@@ -152,76 +171,45 @@ class CommissionSafe(CustomAction):
         result=ctx.run_recognition('CommissionCount',frame)
         return count_from_text(' '.join(str(getattr(r,'text','')) for r in all_results(result)))
 
-    def scan(self,ctx,controller,test_title=None):
-        # Inspect all pages before spending a free opportunity on ordinary work.
+    def scan(self, ctx, controller, test_title=None):
+        # Stop resetting as soon as the list is already at its top.
+        frame = _capture(controller)
+        self.counter(ctx, frame)
         for _ in range(5):
-            if not controller.post_swipe(360,330,360,1030,350).wait().succeeded:
+            before = frame[160:1120:8, 30:690:8, :3].astype(float)
+            if not controller.post_swipe(360, 330, 360, 1030, 350).wait().succeeded:
                 raise RuntimeError('委托列表回顶滑动失败')
-            time.sleep(.25)
-        time.sleep(1.5)  # Wait for inertial scrolling before saving coordinates.
-        stable=0; ordinary=None; bounty_pending=False; travel=None; bounty_travel=None
-        for page in range(18):
-            frame=_capture(controller);self.counter(ctx,frame)
-            submit=all_results(ctx.run_recognition('CommissionSubmit',frame))
-            badges=bounty_badges(ctx,frame)
-            titles=all_results(ctx.run_recognition('CommissionCardTitle',frame))
-            verify_bounty_consistency(titles,badges)
-            forwards=all_results(ctx.run_recognition('CommissionForward',frame))
-            for button in forwards:
-                sx,sy,sw,sh=rect(button.box)
-                if not 450<=sy<=1110:continue
-                candidates=[t for t in titles if (rect(t.box)[0]<360)==(sx<360) and 210<sy-rect(t.box)[1]<350]
-                if not candidates:continue
-                title=str(candidates[0].text)
-                if test_title and not title.startswith(test_title):continue
-                flagged=has_bounty_badge(candidates[0],badges)
-                if test_title:
-                    return ('前往重金' if flagged else '前往普通',sx+sw//2,sy+sh//2,title)
-                if flagged and bounty_travel is None:bounty_travel=(page,sx+sw//2,sy+sh//2,title)
-                elif not flagged and travel is None:travel=(page,sx+sw//2,sy+sh//2,title)
-            for badge in badges:
-                if clipped_previous_submit(badge,titles):continue
-                bx,by,bw,bh=rect(badge.box)
-                attached=[s for s in submit if (rect(s.box)[0]<360)==(bx<360) and 180<rect(s.box)[1]-by<390]
-                for button in attached:
-                    sx,sy,sw,sh=rect(button.box)
-                    candidates=[t for t in titles if (rect(t.box)[0]<360)==(sx<360)
-                        and 210<sy-rect(t.box)[1]<350 and has_bounty_badge(t,[badge])]
-                    if len(candidates)==1 and not test_title:
-                        return ('重金悬赏',sx+sw//2,sy+sh//2,str(candidates[0].text))
-                bounty_pending=True
-            for button in submit:
-                sx,sy,sw,sh=rect(button.box)
-                if sy<450 or sy>1110:continue
-                candidates=[t for t in titles if (rect(t.box)[0]<360)==(sx<360) and 210<sy-rect(t.box)[1]<350]
-                if candidates and ordinary is None:
-                    title=str(candidates[0].text)
-                    ordinary=(page,sx+sw//2,sy+sh//2,title)
-            if stable>=2:
-                choice=(bounty_travel or travel) if test_title else (bounty_travel if bounty_pending else (ordinary or travel))
-                if choice is None:raise RuntimeError('存在待完成重金悬赏或未知任务，无法安全确认入口')
-                # Return to top and reproduce the recorded page, then recheck.
-                for _ in range(5):
-                    if not controller.post_swipe(360,330,360,1030,350).wait().succeeded:
-                        raise RuntimeError('委托列表重定位回顶滑动失败')
-                    time.sleep(.25)
-                for _ in range(choice[0]):
-                    if not controller.post_swipe(360,970,360,600,400).wait().succeeded:
-                        raise RuntimeError('委托列表重定位滑动失败')
-                    time.sleep(.7)
-                kind=('前往重金' if choice is bounty_travel else '前往普通') if test_title else ('前往重金' if bounty_pending else ('普通委托' if ordinary else '前往普通'))
-                time.sleep(1.5)
-                frame=_capture(controller);self.counter(ctx,frame)
-                titles=all_results(ctx.run_recognition('CommissionCardTitle',frame))
-                buttons=all_results(ctx.run_recognition('CommissionForward' if kind.startswith('前往') else 'CommissionSubmit',frame))
-                badges=bounty_badges(ctx,frame)
-                verify_bounty_consistency(titles,badges)
-                return relocate_choice(choice,kind,titles,buttons,badges)
-            before=frame[160:1120:8,30:690:8,:3].astype(float)
-            if not controller.post_swipe(360,970,360,600,400).wait().succeeded:raise RuntimeError('列表滚动失败')
-            time.sleep(1.5);after=_capture(controller)[160:1120:8,30:690:8,:3].astype(float)
-            stable=stable+1 if np.abs(before-after).mean()<4 else 0
-        raise RuntimeError('委托列表扫描未到末尾')
+            time.sleep(1.5)
+            frame = _capture(controller)
+            self.counter(ctx, frame)
+            after = frame[160:1120:8, 30:690:8, :3].astype(float)
+            if np.abs(before - after).mean() < 4:
+                break
+        else:
+            raise RuntimeError('无法确认委托列表已回到顶部')
+
+        # The normal queue only reads the first card. The map-only test can
+        # scroll further to find a card of its explicitly requested type.
+        for _ in range(18 if test_title else 1):
+            titles = all_results(ctx.run_recognition('CommissionCardTitle', frame))
+            badges = bounty_badges(ctx, frame)
+            verify_bounty_consistency(titles, badges)
+            forwards = all_results(ctx.run_recognition('CommissionForward', frame))
+            if not test_title:
+                submits = all_results(ctx.run_recognition('CommissionSubmit', frame))
+                return first_commission_choice(titles, submits, forwards, badges)
+
+            visible = [title for title in titles if str(title.text).startswith(test_title)]
+            for title in visible:
+                button = commission_buttons(title, forwards)
+                if len(button) == 1:
+                    return commission_choice(title, button[0], badges, travel=True)
+            if not controller.post_swipe(360, 970, 360, 600, 400).wait().succeeded:
+                raise RuntimeError('委托测试列表滚动失败')
+            time.sleep(1.5)
+            frame = _capture(controller)
+            self.counter(ctx, frame)
+        raise RuntimeError('未找到可测试的地图委托')
 
     def run(self,context,argv):
         controller=ContextController(context)
@@ -300,16 +288,29 @@ class CommissionSafe(CustomAction):
         deadline = time.monotonic() + 25
         while True:
             try:
-                _, map_total, gear = map_tracker(ctx, _capture(controller))
+                map_progress, map_total, gear = map_tracker(ctx, _capture(controller))
                 break
             except RuntimeError as error:
                 if time.monotonic() >= deadline:
                     raise RuntimeError(f'到达委托地图后未确认进度栏：{error}') from error
                 time.sleep(.5)
-        if not controller.post_click(*gear).wait().succeeded:raise RuntimeError('打开委托托管失败')
-        frame=_capture(controller);self.wait(ctx,controller,'CommissionCollectHostTitle' if title.startswith('收集') else 'CommissionHostTitle')
-        frame=_capture(controller)
+        print(f'[委托] 已确认地图进度 {map_progress}/{map_total}', flush=True)
         collect=title.startswith('收集')
+        heading = 'CommissionCollectHostTitle' if collect else 'CommissionHostTitle'
+        if not controller.post_click(*gear).wait().succeeded:
+            raise RuntimeError('打开委托托管失败')
+        try:
+            self.wait(ctx, controller, heading, 5)
+        except RuntimeError:
+            frame = _capture(controller)
+            if locate(ctx, 'CommissionCollectHostTitle', frame) or locate(ctx, 'CommissionHostTitle', frame):
+                raise RuntimeError('委托进入了与任务类型不符的托管面板')
+            if map_tracker(ctx, frame) != (map_progress, map_total, gear):
+                raise RuntimeError('未能确认仍在原委托地图，停止重试')
+            if not controller.post_click(*gear).wait().succeeded:
+                raise RuntimeError('重新打开委托托管失败')
+            self.wait(ctx, controller, heading)
+        frame=_capture(controller)
         done,total=read_commission_progress(ctx,frame,'CommissionCollectProgress' if collect else 'CommissionHostProgress')
         cost,available=read_ratio(ctx,frame,'CommissionCollectCost' if collect else 'CommissionHostCost')
         detail=ctx.run_recognition('CommissionCollectAmount' if collect else 'CommissionHostAmount',frame)
@@ -321,7 +322,7 @@ class CommissionSafe(CustomAction):
         else:valid_amount=values==[str(total-done)]
         if 0 <= available < cost and cost > 0:
             raise RuntimeError(f'体力不足：托管需要{cost}点，当前只有{available}点；请将委托排在耗尽体力的任务之前')
-        if not (0<=done<total==map_total and 0<cost<=available<=300 and valid_amount):
+        if not (0<=done<total==map_total and 0<cost<=available<=max(SUPPORTED_STAMINA_LIMITS) and valid_amount):
             raise RuntimeError(f'托管进度、数量或体力不明确：{done}/{total}，{cost}/{available}，{values}')
         start=self.wait(ctx,controller,'CommissionCollectStart' if collect else 'CommissionHostStart')
         bx,by,bw,bh=rect(start.box)

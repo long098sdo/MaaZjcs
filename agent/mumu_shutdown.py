@@ -43,7 +43,7 @@ def running_instances(cli):
 
 def main_is_running():
     result = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq MuMuNxMain.exe', '/FO', 'CSV', '/NH'],
-                            capture_output=True, text=True, timeout=15,
+                            capture_output=True, text=True, errors='replace', timeout=15,
                             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if result.returncode:
         raise RuntimeError('无法检查 MuMu 主程序状态')

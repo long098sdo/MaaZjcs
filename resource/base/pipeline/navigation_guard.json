@@ -29,6 +29,14 @@
             "roi": [120,520,490,110], "expected": ["退出后不会保存当前关卡状态"]
         } }
     },
+    "DismissCorporatePromo": {
+        "recognition": {"type":"And","param":{"all_of":[
+            {"recognition":{"type":"OCR","param":{"roi":[155,288,416,101],"expected":["添加官方企微"]}}},
+            {"recognition":{"type":"OCR","param":{"roi":[215,896,291,68],"expected":["^前往添加$"]}}}
+        ]}},
+        "action": {"type":"Click","param":{"target":[41,1090,20,20]}},
+        "post_delay": 800
+    },
     "NavigationRecovery": {
         "action": { "type": "Custom", "param": { "custom_action": "navigation_guard" } }
     }

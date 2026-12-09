@@ -88,9 +88,23 @@ class NavigationGuard(CustomAction):
         story_clicks = 0
         gift_attempts = 0
         profile_attempts = 0
+        entry_attempts = 0
         try:
             while time.monotonic() < deadline:
                 frame = _capture(controller)
+                transition = next((node for node in ('SeasonSettlementContinue', 'EnterGame', 'EnterGameTitleScreen',
+                                                     'DismissApplicationOverlay', 'DismissCorporatePromo')
+                                   if locate(context, node, frame)), None)
+                if transition:
+                    entry_attempts += 1
+                    if entry_attempts > 3:
+                        print('[页面复核] 启动提示或弹窗仍未关闭', flush=True)
+                        return False
+                    result = context.run_task(transition)
+                    if not result or not result.status.succeeded:
+                        return False
+                    time.sleep(1)
+                    continue
                 if locate(context, 'MaterialPurchaseDialog', frame):
                     cancel = locate(context, 'CancelMaterialPurchase', frame)
                     if not cancel or not click_box(controller, cancel):
@@ -102,6 +116,20 @@ class NavigationGuard(CustomAction):
                     continue
                 if locate(context, 'HomeVisitorLetter', frame):
                     if not close_visitor_letter(context, controller):
+                        return False
+                    continue
+                if locate(context, 'MailPanel', frame):
+                    if not controller.post_click(360, 1155).wait().succeeded:
+                        return False
+                    time.sleep(.65)
+                    if locate(context, 'MailPanel', _capture(controller)):
+                        return False
+                    continue
+                if locate(context, 'BedProductionPanel', frame):
+                    if not controller.post_click(701, 90).wait().succeeded:
+                        return False
+                    time.sleep(.65)
+                    if locate(context, 'BedProductionPanel', _capture(controller)):
                         return False
                     continue
                 if locate(context, 'RedeemDismissKeyboard', frame):

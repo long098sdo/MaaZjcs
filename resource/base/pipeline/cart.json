@@ -1,6 +1,7 @@
 {
     // 小推车
     "Cart": {
+        "action": {"type":"Custom","param":{"custom_action":"navigation_guard"}},
         "next": [
             "[JumpBack]CancelFortuneFruitSpend",
             "[JumpBack]LeaveCurrentPage",

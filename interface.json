@@ -7,7 +7,7 @@
     "license": "MIT",
     "welcome": "欢迎使用 MaaZjcs!",
     "github": "https://github.com/long098sdo/MaaZjcs",
-    "version": "v1.05",
+    "version": "v1.06",
     "agent": {
         "child_exec": "python",
         "child_args": [
@@ -153,7 +153,7 @@
         {
             "name":"委托","entry":"CommissionTask","default_check":false,
             "option":["委托处理次数"],
-            "description":"设置当天总完成目标（0–4）。程序根据剩余免费提交次数计算今天已完成的次数，优先处理重金悬赏，并在需要时前往地图战斗、采集或合成。提交可能消耗委托材料；当前自动流程只用可确认的免费次数。"
+            "description":"设置当天总完成目标（0–4）。程序从列表顶部按顺序处理，按剩余免费提交次数计算当天已完成的次数。需要时前往地图战斗或采集。提交可能消耗委托材料，只用可确认的免费次数。"
         },
         {
             "name":"糖果消消夜",
@@ -745,7 +745,7 @@
         "委托处理次数": {
             "type": "select",
             "label": "每日完成总次数",
-            "description": "按今日已用免费提交次数计算总数；优先重金悬赏，达到目标后停止，不消耗委托卷轴。",
+            "description": "从列表顶部按顺序处理，达到当天免费提交目标后停止，不消耗委托卷轴。",
             "default_case": "4",
             "cases": [
                 {"name":"4","label":"4次","pipeline_override":{"CommissionRun":{"action":{"param":{"custom_action_param":{"count":4}}}}}},
@@ -1214,7 +1214,7 @@
         "委托自动处理": {
             "type": "switch",
             "label": "委托",
-            "description": "开启后使用委托任务的免费次数和重金优先保护，支持已识别的地图战斗和材料获取。",
+            "description": "开启后从委托列表顶部按顺序处理，使用已确认的免费次数，支持已识别的地图战斗和材料获取。",
             "default_case": "No",
             "cases": [
                 { "name": "No", "label": "跳过（推荐）", "pipeline_override": { "CommissionPage": { "enabled": false } } },

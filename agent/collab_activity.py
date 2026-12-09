@@ -324,6 +324,35 @@ class CollabDailyGift(CustomAction):
         return False
 
 
+def match_photo_tiles(scores):
+    """Match confident pairs first, then compare similar pieces against unused cells."""
+    remaining = scores.copy()
+    order = [-1] * len(remaining)
+    for _ in order:
+        best = None
+        for row in np.flatnonzero(np.max(remaining, axis=1) >= .78):
+            values = remaining[row]
+            col = int(np.argmax(values))
+            score = values[col]
+            column = remaining[:, col]
+            if np.argmax(column) != row:
+                continue
+            alternative = max(np.max(np.delete(values, col), initial=-1),
+                              np.max(np.delete(column, row), initial=-1))
+            margin = score - alternative
+            if margin >= (.02 if score >= .94 else .06):
+                candidate = (margin, score, int(row), col)
+                if best is None or candidate > best:
+                    best = candidate
+        if best is None:
+            raise RuntimeError(f'无法唯一核对剩余 {order.count(-1)} 块拼图与预览图')
+        _, _, row, col = best
+        order[row] = col
+        remaining[row, :] = -1
+        remaining[:, col] = -1
+    return order
+
+
 class CollabPuzzleSolver(CustomAction):
     """Solve a picture by swaps only; never touches the item-completion button."""
 
@@ -356,14 +385,9 @@ class CollabPuzzleSolver(CustomAction):
             return False
         time.sleep(.7)
         scores = tile_vectors(_capture(controller)) @ tile_vectors(preview).T
-        ranking = np.argsort(scores, axis=1)
-        best = ranking[:, -1]
-        index = np.arange(count)
         expected = list(range(count))
-        if (sorted(best.tolist()) != expected or min(scores[index, best]) < .78
-                or min(scores[index, best] - scores[index, ranking[:, -2]]) < .06):
-            raise RuntimeError('无法唯一核对预览图和当前拼图的对应关系')
-        for source, target in swap_plan(best.tolist(), expected):
+        order = match_photo_tiles(scores)
+        for source, target in swap_plan(order, expected):
             for cell in (source, target):
                 if not controller.post_click(*_cell_center(xs, ys, cell)).wait().succeeded:
                     return False

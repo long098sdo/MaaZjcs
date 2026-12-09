@@ -1,5 +1,6 @@
 {
     "Mail": {
+        "action": {"type":"Custom","param":{"custom_action":"navigation_guard"}},
         "next": [
             "[JumpBack]CancelFortuneFruitSpend",
             "[JumpBack]LeaveCurrentPage",
@@ -79,8 +80,9 @@
         "recognition": {
             "type": "OCR",
             "param": {
+                "roi": [185,970,360,125],
                 "expected"  : [
-                    "全部领取"
+                    "^全部领取$"
                 ]
             }
         },
@@ -92,6 +94,12 @@
         ],
         "post_delay": 2000,
         "max_hit": 1
+    },
+    "MailPanel": {
+        "recognition": {"type":"And","param":{"all_of":[
+            {"recognition":{"type":"OCR","param":{"roi":[280,172,165,66],"expected":["^信件$"]}}},
+            {"recognition":{"type":"OCR","param":{"roi":[405,249,204,57],"expected":["^礼物信件$"]}}}
+        ]}}
     },
     "LeaveMail": {
         "action": {

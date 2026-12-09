@@ -1,5 +1,6 @@
 {
     "FantasyStairs": {
+        "action": {"type":"Custom","param":{"custom_action":"navigation_guard"}},
         "next": [
             "[JumpBack]CancelFortuneFruitSpend",
             "[JumpBack]ReceivePrize",
@@ -8,8 +9,19 @@
             "[JumpBack]CloseByClickBlank",
             "[JumpBack]CardPage",
             "[JumpBack]NotePage",
-            "FantasyOpenTile"
+            "FantasyOpenTile",
+            "FantasyOpenHistory"
         ]
+    },
+    "FantasyOpenHistory": {
+        "recognition": {"type":"OCR","param":{"roi":[575,86,140,48],"expected":["历程回响"]}},
+        "action": {"type":"Click"},
+        "next": ["FantasyHistoryPage"],
+        "post_delay": 1200
+    },
+    "FantasyHistoryPage": {
+        "recognition": {"type":"OCR","param":{"roi":[27,27,162,59],"expected":["^幻想阶梯$"]}},
+        "next": ["FantasyModeAlreadyRunning", "FantasyChooseFirstStage"]
     },
     "FantasyOpenTile": {
         "recognition": {

@@ -318,9 +318,9 @@
         "max_hit": 1
     },
     "SwipeDownShoppingMallPage": {
-        "next": [
-            "SwipeDown"
-        ],
+        "recognition": {"type":"OCR","param":{"roi":[25,24,190,66],"expected":["^超值精选$"]}},
+        "action": {"type":"Swipe","param":{"begin":[355,1040],"end":[355,430],"duration":500}},
+        "post_delay": 1100,
         "max_hit": 2
     },
     "ShoppingMallRedMarkerRaw": {
@@ -515,7 +515,7 @@
             "type": "OCR",
             "param": {
                 "expected": [
-                    "每日特惠"
+                    "^每日(?:特惠|好礼)$"
                 ]
             }
         },
@@ -531,18 +531,21 @@
     },
     "GetDailyDiscountPrize": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "And",
             "param": {
-                "roi": [54,308,135,128],
-                "template": "lint/red_lint.png"
+                "box_index": 0,
+                "all_of": [
+                    {"recognition":{"type":"OCR","param":{"roi":[28,400,147,53],"expected":["^每日赠礼$"]}}},
+                    {"recognition":{"type":"TemplateMatch","param":{"roi":[100,319,65,62],"template":"lint/red_lint.png","threshold":0.75}}}
+                ]
             }
         },
         "action": {
-            "type": "Click"
+            "type": "Click",
+            "param": {"target":[81,355,35,40]}
         },
         "next": [
-            "[JumpBack]ReceivePrize",
-            "End"
+            "ReceivePrize"
         ],
         "post_delay": 2000,
         "max_hit": 1
@@ -812,11 +815,60 @@
             "param": { "target_offset": [12,8,-24,-16] }
         },
         "next": [
+            "SeasonCurrentActivity",
             "[JumpBack]SeasonActivityRedEntry",
             "LeaveCurrentPage"
         ],
         "post_delay": 1800,
         "max_hit": 1
+    },
+    "SeasonCurrentActivity": {
+        "recognition": {"type":"OCR","param":{"roi":[65,785,610,83],"expected":["^(?:决战前线|胜利誓约)$"]}},
+        "next": ["[JumpBack]SeasonFrontEntry", "[JumpBack]SeasonOathEntry", "SeasonRootBack"]
+    },
+    "SeasonFrontEntry": {
+        "recognition": {"type":"OCR","param":{"roi":[70,785,200,77],"expected":["^决战前线$"]}},
+        "action": "Click",
+        "next": ["SeasonFrontCollect"],
+        "post_delay": 1300,
+        "max_hit": 1
+    },
+    "SeasonOathEntry": {
+        "recognition": {"type":"OCR","param":{"roi":[490,785,185,77],"expected":["^胜利誓约$"]}},
+        "action": "Click",
+        "next": ["SeasonOathCollect"],
+        "post_delay": 1300,
+        "max_hit": 1
+    },
+    "SeasonFrontCollect": {
+        "next": ["[JumpBack]SeasonLoginClaim", "SeasonReturnSignIn"]
+    },
+    "SeasonOathCollect": {
+        "next": ["[JumpBack]SeasonPassGoals", "[JumpBack]SeasonPassCertificate", "SeasonReturnPass"]
+    },
+    "SeasonReturnSignIn": {
+        "recognition": {"type":"OCR","param":{"roi":[60,425,604,72],"expected":["^第[0-9]+天"]}},
+        "action": {"type":"Click","param":{"target":[64,1201,17,24]}},
+        "post_delay": 1000,
+        "next": ["SeasonRootReady", "SeasonReturnSignIn"],
+        "max_hit": 2
+    },
+    "SeasonReturnPass": {
+        "recognition": {"type":"OCR","param":{"roi":[150,1184,553,71],"expected":["^(?:巡礼之证|巡礼目标)$"]}},
+        "action": {"type":"Click","param":{"target":[64,1201,17,24]}},
+        "post_delay": 1000,
+        "next": ["SeasonRootReady", "SeasonReturnPass"],
+        "max_hit": 2
+    },
+    "SeasonRootReady": {
+        "recognition": {"type":"OCR","param":{"roi":[65,785,610,83],"expected":["^(?:决战前线|胜利誓约)$"]}}
+    },
+    "SeasonRootBack": {
+        "recognition": {"type":"OCR","param":{"roi":[65,785,610,83],"expected":["^(?:决战前线|胜利誓约)$"]}},
+        "action": {"type":"Click","param":{"target":[64,1201,17,24]}},
+        "post_delay": 1100,
+        "next": ["CollabEventList", "SeasonRootBack"],
+        "max_hit": 2
     },
     "SeasonActivityRedEntry": {
         "recognition": {
@@ -958,17 +1010,10 @@
     },
     "SwipeActivityDown": {
         "recognition": {
-            "type": "TemplateMatch",
+            "type": "OCR",
             "param": {
-                "roi": [15,1174,120,96],
-                "template": [
-                    "button/leave_button1.png",
-                    "button/leave_button2.png",
-                    "button/leave_button3.png",
-                    "button/leave_button4.png",
-                    "button/leave_button5.png"
-                ],
-                "threshold": 0.7
+                "roi": [25,24,190,66],
+                "expected": ["^活动汇总$"]
             }
         },
         "action": {
@@ -1022,10 +1067,21 @@
             }
         },
         "next": [
+            "[JumpBack]SecretTreeGift",
             "GetSecretPageActivityPresentPrize",
             "End"
         ],
         "post_delay": 1000,
+        "max_hit": 1
+    },
+    "SecretTreeGift": {
+        "recognition": {"type":"And","param":{"all_of":[
+            {"recognition":{"type":"OCR","param":{"roi":[24,354,146,55],"expected":["^树灵赠礼$"]}}},
+            {"recognition":{"type":"TemplateMatch","param":{"roi":[102,270,56,58],"template":"lint/red_lint.png","threshold":0.75}}}
+        ]}},
+        "action": {"type":"Click","param":{"target":[62,311,37,38]}},
+        "next": ["ReceivePrize"],
+        "post_delay": 1200,
         "max_hit": 1
     },
     "GetSecretPageActivityPresentPrize": {
@@ -1101,7 +1157,7 @@
             "param": {
                 "roi": [0,180,720,1000],
                 "expected": [
-                    "每日签到"
+                    "^每日签到$"
                 ]
             }
         },
@@ -1160,6 +1216,7 @@
         "max_hit": 1
     },
     "MarkPrizeActivityChecked": {
+        "recognition": {"type":"OCR","param":{"roi":[25,24,190,66],"expected":["^活动汇总$"]}},
         "action": {
             "type": "Custom",
             "param": {
@@ -1167,7 +1224,7 @@
                 "custom_action_param": { "task": "领取奖励", "operation": "mark", "checkpoint": "活动区域已扫描" }
             }
         },
-        "next": ["LeaveCurrentPage"]
+        "next": ["NavigationRecovery"]
     },
     "MarkPrizeTaskChecked": {
         "action": {
@@ -1180,6 +1237,7 @@
         "next": ["LeaveCurrentPage"]
     },
     "MarkPrizeMallChecked": {
+        "recognition": {"type":"OCR","param":{"roi":[25,24,190,66],"expected":["^超值精选$"]}},
         "action": {
             "type": "Custom",
             "param": {
