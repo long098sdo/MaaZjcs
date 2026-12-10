@@ -105,6 +105,15 @@ class NavigationGuard(CustomAction):
                         return False
                     time.sleep(1)
                     continue
+                gold_offer = locate(context, 'CancelStoreGoldOffer', frame)
+                if gold_offer:
+                    if not click_box(controller, gold_offer):
+                        return False
+                    time.sleep(.8)
+                    if locate(context, 'CancelStoreGoldOffer', _capture(controller)):
+                        return False
+                    print('[页面复核] 已取消遗留的罗拉购买弹窗', flush=True)
+                    continue
                 if locate(context, 'MaterialPurchaseDialog', frame):
                     cancel = locate(context, 'CancelMaterialPurchase', frame)
                     if not cancel or not click_box(controller, cancel):

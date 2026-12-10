@@ -2,7 +2,7 @@
 import re
 import time
 from maa.custom_action import CustomAction
-from collab_activity import ContextController, _capture
+from collab_activity import ContextController, _capture, _click_box
 
 
 def remaining(detail):
@@ -10,6 +10,59 @@ def remaining(detail):
         return None
     text = str(getattr(detail.best_result, 'text', '')).strip()
     return int(text) if re.fullmatch(r'10|[0-9]', text) else None
+
+
+class StoreBulkPurchase(CustomAction):
+    def run(self, context, argv):
+        controller = ContextController(context)
+
+        def read(frame, node):
+            detail = context.run_recognition(node, frame)
+            return detail if detail and detail.hit else None
+
+        def price(frame):
+            detail = read(frame, 'GroceryBulkPrice')
+            return detail.best_result.text.strip() if detail else None
+
+        try:
+            frame = _capture(controller)
+            button = read(frame, 'GroceryBulkButton')
+            before = price(frame)
+            if not button or before is None:
+                print('[商店购买] 未确认一键购买按钮和金额，停止', flush=True)
+                return False
+            if before == '0':
+                print('[商店购买] 本轮一键购买金额为 0，无需购买', flush=True)
+                return True
+            if not _click_box(controller, button.box):
+                return False
+            stable = 0
+            reward_dismissed = False
+            for _ in range(16):
+                time.sleep(.55)
+                frame = _capture(controller)
+                gold_offer = read(frame, 'CancelStoreGoldOffer')
+                if gold_offer:
+                    cancelled = _click_box(controller, gold_offer.box)
+                    print(f'[商店购买] 罗拉不足，购买弹窗取消结果：{cancelled}', flush=True)
+                    return False
+                if read(frame, 'GroceryInsufficientGold'):
+                    print('[商店购买] 罗拉不足，停止购买及刷新', flush=True)
+                    return False
+                reward = read(frame, 'ReceivePrize')
+                if reward and not reward_dismissed:
+                    if not _click_box(controller, reward.box):
+                        return False
+                    reward_dismissed = True
+                stable = stable + 1 if read(frame, 'GroceryBulkButton') and price(frame) == '0' else 0
+                if stable >= 2:
+                    print(f'[商店购买] 一键购买已复核，本轮剩余金额 {before} → 0', flush=True)
+                    return True
+            print('[商店购买] 未确认本轮购买完成，停止刷新', flush=True)
+            return False
+        except Exception as exc:
+            print(f'[商店购买] 一键购买复核失败：{exc}', flush=True)
+            return False
 
 
 class StoreRefresh(CustomAction):

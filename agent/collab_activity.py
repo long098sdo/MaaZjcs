@@ -210,7 +210,7 @@ def _finish_puzzle(context, seconds: float = 12, mode=None) -> bool:
     return False
 
 
-def _scan_available(context, marker_name: str, page_name: str, content_name: str):
+def _scan_available(context, marker_name: str, page_name: str, content_name: str, swipe_top=300):
     """Sweep from top to bottom; a single viewport without red dots is not done."""
     controller = ContextController(context)
     if not _wait_recognition(context, page_name, 12):
@@ -239,7 +239,7 @@ def _scan_available(context, marker_name: str, page_name: str, content_name: str
             print(f"[联动扫描] 已核对 {page + 1} 屏并到达底部，无剩余红点", flush=True)
             return None
         before = frame[150:1080:8, 40:680:8, :3].astype(float)
-        if not controller.post_swipe(360, 950, 360, 300, 450).wait().succeeded:
+        if not controller.post_swipe(360, 950, 360, swipe_top, 450).wait().succeeded:
             raise RuntimeError("地图翻页失败")
         time.sleep(1.0)
         after = _capture(controller)[150:1080:8, 40:680:8, :3].astype(float)
@@ -593,6 +593,9 @@ class CollabBattleRunner(CustomAction):
                 print("[联动战斗] 未进入战斗地图", flush=True)
                 return False
 
+            slime_map = context.run_recognition('CollabSlimeBattleMap', _capture(controller))
+            slime_map = bool(slime_map and slime_map.hit)
+            marker_node = 'CollabSlimeBattleAvailable' if slime_map else 'CollabBattleAvailable'
             total = 0
             all_passed = True
             for label, tab_x in (("普通", 275), ("困难", 570)):
@@ -600,14 +603,43 @@ class CollabBattleRunner(CustomAction):
                 # Map contents load separately from the tabs.  Do not interpret
                 # an empty loading background as no remaining stages.
                 time.sleep(3.0)
+                if slime_map:
+                    tab = _capture(controller)[1205:1235, tab_x - 55:tab_x - 30, :3]
+                    yellow = (tab[:, :, 0] < 145) & (tab[:, :, 1] > 150) & (tab[:, :, 2] > 150)
+                    if float(yellow.mean()) < .5:
+                        print(f'[联动战斗] 未切换到{label}，请核对该难度是否已解锁', flush=True)
+                        return False
                 for _ in range(30):
-                    marker = _scan_available(context, "CollabBattleAvailable", "CollabBattleMap", "CollabBattleContent")
+                    marker = _scan_available(context, marker_node, "CollabBattleMap", "CollabBattleContent",
+                                             swipe_top=650 if slime_map else 300)
                     if not marker or not marker.hit:
+                        if slime_map:
+                            badge_x = 393 if label == '普通' else 652
+                            badge = context.run_recognition(marker_node, _capture(controller), {
+                                marker_node: {'recognition': {'param': {'roi': [badge_x, 1225, 48, 51]}}}
+                            })
+                            if badge and badge.hit:
+                                print(f'[联动战斗] {label}仍有未完成标记，未定位到关卡', flush=True)
+                                return False
                         print(f"[联动战斗] {label}难度已无可挑战关卡", flush=True)
                         break
 
+                    if slime_map:
+                        # The game keeps scrolling briefly after a swipe. Move an
+                        # edge marker away from the fixed header and footer.
+                        marker_y = marker.box.y
+                        if marker_y < 175 or marker_y > 850:
+                            end_y = 860 if marker_y < 175 else 560
+                            if not controller.post_swipe(360, 710, 360, end_y, 500).wait().succeeded:
+                                return False
+                        time.sleep(1.2)
+                        marker = _wait_recognition(context, marker_node, 3)
+                        if not marker:
+                            print(f'[联动战斗] {label}关卡标记移出可见区域', flush=True)
+                            return False
                     # The red exclamation bubble sits just above-right of the stage.
-                    stage_x = max(25, min(695, marker.box.x + marker.box.w // 2 - 45))
+                    offset_x = 85 if slime_map else 45
+                    stage_x = max(25, min(695, marker.box.x + marker.box.w // 2 - offset_x))
                     stage_y = max(80, min(1040, marker.box.y + marker.box.h // 2 + 55))
                     controller.post_click(stage_x, stage_y).wait()
                     enter = _wait_recognition(context, "CollabBattleEnter", 6)

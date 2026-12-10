@@ -88,6 +88,12 @@
     "CollabBattleAvailable": {
         "recognition": { "type": "TemplateMatch", "param": { "roi": [0, 80, 720, 980], "template": "lint/red_lint.png", "threshold": 0.72 } }
     },
+    "CollabSlimeBattleAvailable": {
+        "recognition": { "type": "TemplateMatch", "param": { "roi": [0, 85, 720, 995], "template": "collab/slime_stage_marker.png", "threshold": 0.8 } }
+    },
+    "CollabSlimeBattleMap": {
+        "recognition": { "type": "OCR", "param": { "roi": [35, 12, 620, 57], "expected": ["转生变成冒险者这档事"] } }
+    },
     "CollabBattleContent": {
         "recognition": { "type": "OCR", "param": { "roi": [0, 100, 720, 980], "expected": ["^[0-9]{2}[^0-9]", "挑战关卡", "后开放"] } }
     },

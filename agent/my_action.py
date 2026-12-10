@@ -8,7 +8,7 @@ from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
 from guild_friendship import GuildFriendshipCollect
-from store_refresh import StoreRefresh
+from store_refresh import StoreBulkPurchase, StoreRefresh
 from navigation_guard import NavigationGuard, StoreSearch, BoundedMapSwipe
 from material_quick import MaterialQuickDig
 from material_purchase import MaterialPurchase
@@ -44,6 +44,7 @@ AgentServer.register_custom_action('energy_verify_consumption',EnergyVerifyConsu
 AgentServer.register_custom_action('daily_activity_runner', DailyActivityRunner())
 
 AgentServer.register_custom_action('guild_friendship_collect', GuildFriendshipCollect())
+AgentServer.register_custom_action('store_bulk_purchase', StoreBulkPurchase())
 AgentServer.register_custom_action('store_refresh_verified', StoreRefresh())
 AgentServer.register_custom_action('navigation_guard', NavigationGuard())
 AgentServer.register_custom_action('store_search_bounded', StoreSearch())

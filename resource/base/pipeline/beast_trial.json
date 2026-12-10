@@ -78,7 +78,7 @@
     "BeastTrialWaitMatch": {
         "recognition": "DirectHit",
         "action": { "type": "DoNothing" },
-        "next": ["BeastTrialBattleStarted", "BeastTrialAlreadyReady", "BeastTrialReady", "BeastTrialAccept", "BeastTrialWaitMatch"],
+        "next": ["BeastTrialBattleStarted", "BeastTrialAlreadyReady", "BeastTrialReady", "BeastTrialAccept", "BeastTrialMatch", "BeastTrialWaitMatch"],
         "post_delay": 1000,
         "max_hit": 300
     },

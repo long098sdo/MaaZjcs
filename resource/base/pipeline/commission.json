@@ -12,7 +12,7 @@
  "CommissionBounty":{"recognition":{"type":"OCR","param":{"roi":[10,155,700,1000],"expected":["重金悬赏"]}}},
  "CommissionCardTitle":{"recognition":{"type":"OCR","param":{"roi":[10,150,700,1000],"expected":["收集.*","清理.*","消灭.*"]}}}
  ,"CommissionForward":{"recognition":{"type":"OCR","param":{"roi":[20,155,680,1000],"expected":["^前往"]}}}
- ,"CommissionMapConfirm":{"recognition":{"type":"OCR","param":{"roi":[140,520,450,130],"expected":["是否立即前往地图","是否进入.*进行探索","^是否进入山之国进探索[?？]?$"]}}}
+ ,"CommissionMapConfirm":{"recognition":{"type":"OCR","param":{"roi":[140,520,450,130],"expected":["是否立即前往地图","是否进入.*进行探索","^是否进入[森山羽]之国进探索[?？]?$"]}}}
  ,"CommissionMapCancel":{"recognition":{"type":"OCR","param":{"roi":[100,700,250,75],"expected":["^取消$"]}}}
  ,"CommissionAcquireChoice":{"recognition":{"type":"OCR","param":{"roi":[90,690,250,100],"expected":["前往获取"]}}}
  ,"CommissionMapGear":{"recognition":{"type":"TemplateMatch","param":{"roi":[242,820,60,230],"template":"button/auto_button.png","threshold":0.85}}}

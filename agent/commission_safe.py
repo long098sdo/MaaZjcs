@@ -279,9 +279,19 @@ class CommissionSafe(CustomAction):
         if title.startswith('收集'):
             # The other button synthesizes AND submits, potentially consuming a
             # scroll. Always choose acquisition, then verify the map prompt.
-            self.wait(ctx,controller,'CommissionAcquireChoice')
-            if not controller.post_click(205,737).wait().succeeded:raise RuntimeError('前往获取失败')
-            time.sleep(.5)
+            deadline = time.monotonic() + 12
+            while time.monotonic() < deadline:
+                frame = _capture(controller)
+                if locate(ctx, 'CommissionMapConfirm', frame):
+                    break
+                acquire = locate(ctx, 'CommissionAcquireChoice', frame)
+                if acquire:
+                    if not click_box(controller, acquire):
+                        raise RuntimeError('前往获取失败')
+                    break
+                time.sleep(.5)
+            else:
+                raise RuntimeError('未识别前往获取或地图确认页面')
         self.wait(ctx,controller,'CommissionMapConfirm')
         if not controller.post_click(493,737).wait().succeeded:raise RuntimeError('前往确认失败')
         time.sleep(2)

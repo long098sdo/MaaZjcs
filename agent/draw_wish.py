@@ -90,7 +90,8 @@ class WishRunner(CustomAction):
     def run(self, context, argv):
         try:
             targets = read_node_targets(context, WISH_NODES) if hasattr(context, 'get_node_data') else validate_targets(json.loads(argv.custom_action_param or '{}'), WISH)
-            if not any(targets.values()):
+            daily_target = sum(targets.values())
+            if not daily_target:
                 print('[祈愿] 各池目标均为0，跳过', flush=True)
                 return True
             controller = ContextController(context)
@@ -104,6 +105,9 @@ class WishRunner(CustomAction):
             journal = QuotaJournal(ROOT / 'config/draw_safety' / ('wish-' + account + '.json'))
             with journal.exclusive_run():
                 observed, _ = read_daily_counter(context, _capture(controller), 'DrawWishTodayCounter', '祈愿')
+                if observed >= daily_target:
+                    print(f'[祈愿] 今日总次数 {observed}/{daily_target}，已达到目标', flush=True)
+                    return True
                 if not journal.path.exists():
                     journal.initialize(account, datetime.now().isoformat(), observed)
                 state = journal.read()
@@ -177,6 +181,8 @@ class WishRunner(CustomAction):
                         click_box(controller, back)
                         time.sleep(1)
                         print(f'[祈愿] {pool}今日{state.pool_counts[pool]}/{targets[pool]}次', flush=True)
+                        if state.global_count >= daily_target:
+                            return True
             return True
         except Exception as error:
             print(f'[祈愿] 停止：{error}', flush=True)

@@ -7,7 +7,7 @@
     "license": "MIT",
     "welcome": "欢迎使用 MaaZjcs!",
     "github": "https://github.com/long098sdo/MaaZjcs",
-    "version": "v1.06",
+    "version": "v1.07",
     "agent": {
         "child_exec": "python",
         "child_args": [
@@ -39,9 +39,8 @@
         {
             "name": "商店购买",
             "entry": "Store",
-            "description": "在任务设置中分别选杂货和宝库的购买格数，按页面顺序购买前 N 格；任何一页买不齐时，优先检查余额和货品状态。杂货可设刷新次数，设 0 则不刷新；每次都先处理当前页目标格，再核对剩余刷新次数。金币不足时停止当前购买流程，宝库只购买、不刷新。请先确认愿意消耗商店货币。",
+            "description": "杂货使用游戏内「一键购买」，按游戏内设置购买当前轮可购买商品。确认本轮完成后才按设置刷新，金币不足时停止。宝库按所选格数购买，不刷新。",
             "option": [
-                "杂货购买格数",
                 "杂货刷新次数",
                 "宝库购买格数"
             ]
@@ -69,7 +68,7 @@
             "name": "祈愿",
             "entry": "Wish",
             "default_check": false,
-            "description": "分别填写高阶祈愿、常驻祈愿和友情祈愿今天要达到的总次数；不抽的池填 0。核对池子、相应道具和单次费用后逐次祈愿。已确认归属的手动次数会计入；游戏总次数与记录无法对上时暂停，请人工核对各池次数。",
+            "description": "分别填写高阶、常驻和友情祈愿的每日次数，不抽的池填 0。游戏显示的今日总次数达到各池设定次数之和时，直接判定完成。未达标时按各池设置执行，抽取前核对次数、道具和单次费用。",
             "option": ["高阶祈愿次数", "常驻祈愿次数", "友情祈愿次数"]
         },
         {
@@ -254,189 +253,10 @@
                 {"name":"No","label":"跳过","pipeline_override":{"BeastTrial":{"action":{"param":{"custom_action_param":{"shadow":false}}}}}}
             ]
         },
-        "杂货购买格数": {
-            "type": "select",
-            "label": "杂货购买前几个格子",
-            "description": "每轮从第1格开始，顺序购买到所选格数；购买完成后才允许刷新。",
-            "default_case": "9",
-            "cases": [
-                {
-                    "name": "1",
-                    "label": "前1格",
-                    "pipeline_override": {
-                        "GroceriesPurchase": {
-                            "next": [
-                                "GroceryInsufficientGold",
-                                "[JumpBack]GrocerySlot1",
-                                "StopGroceryRefresh",
-                                "[JumpBack]GroceriesRefresh",
-                                "Treasure"
-                            ]
-                        }
-                    }
-                },
-                {
-                    "name": "2",
-                    "label": "前2格",
-                    "pipeline_override": {
-                        "GroceriesPurchase": {
-                            "next": [
-                                "GroceryInsufficientGold",
-                                "[JumpBack]GrocerySlot1",
-                                "[JumpBack]GrocerySlot2",
-                                "StopGroceryRefresh",
-                                "[JumpBack]GroceriesRefresh",
-                                "Treasure"
-                            ]
-                        }
-                    }
-                },
-                {
-                    "name": "3",
-                    "label": "前3格",
-                    "pipeline_override": {
-                        "GroceriesPurchase": {
-                            "next": [
-                                "GroceryInsufficientGold",
-                                "[JumpBack]GrocerySlot1",
-                                "[JumpBack]GrocerySlot2",
-                                "[JumpBack]GrocerySlot3",
-                                "StopGroceryRefresh",
-                                "[JumpBack]GroceriesRefresh",
-                                "Treasure"
-                            ]
-                        }
-                    }
-                },
-                {
-                    "name": "4",
-                    "label": "前4格",
-                    "pipeline_override": {
-                        "GroceriesPurchase": {
-                            "next": [
-                                "GroceryInsufficientGold",
-                                "[JumpBack]GrocerySlot1",
-                                "[JumpBack]GrocerySlot2",
-                                "[JumpBack]GrocerySlot3",
-                                "[JumpBack]GrocerySlot4",
-                                "StopGroceryRefresh",
-                                "[JumpBack]GroceriesRefresh",
-                                "Treasure"
-                            ]
-                        }
-                    }
-                },
-                {
-                    "name": "5",
-                    "label": "前5格",
-                    "pipeline_override": {
-                        "GroceriesPurchase": {
-                            "next": [
-                                "GroceryInsufficientGold",
-                                "[JumpBack]GrocerySlot1",
-                                "[JumpBack]GrocerySlot2",
-                                "[JumpBack]GrocerySlot3",
-                                "[JumpBack]GrocerySlot4",
-                                "[JumpBack]GrocerySlot5",
-                                "StopGroceryRefresh",
-                                "[JumpBack]GroceriesRefresh",
-                                "Treasure"
-                            ]
-                        }
-                    }
-                },
-                {
-                    "name": "6",
-                    "label": "前6格",
-                    "pipeline_override": {
-                        "GroceriesPurchase": {
-                            "next": [
-                                "GroceryInsufficientGold",
-                                "[JumpBack]GrocerySlot1",
-                                "[JumpBack]GrocerySlot2",
-                                "[JumpBack]GrocerySlot3",
-                                "[JumpBack]GrocerySlot4",
-                                "[JumpBack]GrocerySlot5",
-                                "[JumpBack]GrocerySlot6",
-                                "StopGroceryRefresh",
-                                "[JumpBack]GroceriesRefresh",
-                                "Treasure"
-                            ]
-                        }
-                    }
-                },
-                {
-                    "name": "7",
-                    "label": "前7格",
-                    "pipeline_override": {
-                        "GroceriesPurchase": {
-                            "next": [
-                                "GroceryInsufficientGold",
-                                "[JumpBack]GrocerySlot1",
-                                "[JumpBack]GrocerySlot2",
-                                "[JumpBack]GrocerySlot3",
-                                "[JumpBack]GrocerySlot4",
-                                "[JumpBack]GrocerySlot5",
-                                "[JumpBack]GrocerySlot6",
-                                "[JumpBack]GrocerySlot7",
-                                "StopGroceryRefresh",
-                                "[JumpBack]GroceriesRefresh",
-                                "Treasure"
-                            ]
-                        }
-                    }
-                },
-                {
-                    "name": "8",
-                    "label": "前8格",
-                    "pipeline_override": {
-                        "GroceriesPurchase": {
-                            "next": [
-                                "GroceryInsufficientGold",
-                                "[JumpBack]GrocerySlot1",
-                                "[JumpBack]GrocerySlot2",
-                                "[JumpBack]GrocerySlot3",
-                                "[JumpBack]GrocerySlot4",
-                                "[JumpBack]GrocerySlot5",
-                                "[JumpBack]GrocerySlot6",
-                                "[JumpBack]GrocerySlot7",
-                                "[JumpBack]GrocerySlot8",
-                                "StopGroceryRefresh",
-                                "[JumpBack]GroceriesRefresh",
-                                "Treasure"
-                            ]
-                        }
-                    }
-                },
-                {
-                    "name": "9",
-                    "label": "前9格",
-                    "pipeline_override": {
-                        "GroceriesPurchase": {
-                            "next": [
-                                "GroceryInsufficientGold",
-                                "[JumpBack]GrocerySlot1",
-                                "[JumpBack]GrocerySlot2",
-                                "[JumpBack]GrocerySlot3",
-                                "[JumpBack]GrocerySlot4",
-                                "[JumpBack]GrocerySlot5",
-                                "[JumpBack]GrocerySlot6",
-                                "[JumpBack]GrocerySlot7",
-                                "[JumpBack]GrocerySlot8",
-                                "[JumpBack]GrocerySlot9",
-                                "StopGroceryRefresh",
-                                "[JumpBack]GroceriesRefresh",
-                                "Treasure"
-                            ]
-                        }
-                    }
-                }
-            ]
-        },
         "杂货刷新次数": {
             "type": "input",
             "label": "杂货刷新次数",
-            "description": "可设置0到10次。每轮先购买完所选格子，再读取页面剩余刷新次数；剩余为0时绝不刷新。最后一次刷新后还会再购买一轮。",
+            "description": "可设置 0 到 10 次。每轮先完成一键购买，再核对剩余刷新次数。最后一次刷新后仍会购买一轮。",
             "inputs": [
                 {
                     "name": "次数",
