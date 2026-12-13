@@ -28,9 +28,34 @@ class DailyActivityRunner(CustomAction):
                 result=False
             results.append(result)
             print(f'[每日活动] {label}：{"完成" if result else "失败，未标记完成"}',flush=True)
+            if label == '圣兽试炼' and not result and not self.clear_beast_queue(context):
+                print('[每日活动] 圣兽匹配或准备状态仍未解除，停止切换活动', flush=True)
+                return False
             if not NavigationGuard().run(context,argv):
                 results[-1]=False
         return all(results)
+
+    def clear_beast_queue(self, context):
+        controller = ContextController(context)
+        cancelled = False
+        for _ in range(20):
+            frame = _capture(controller)
+            if locate(context, 'BeastTrialBattleStarted', frame):
+                return False
+            if locate(context, 'BeastTrialTitle', frame):
+                queued = locate(context, 'BeastTrialQueued', frame)
+                if queued and not cancelled:
+                    if not _click_box(controller, queued.box):
+                        return False
+                    cancelled = True
+                    print('[圣兽试炼] 匹配超时，已点击取消，等待恢复匹配按钮', flush=True)
+                elif not queued and locate(context, 'BeastTrialMatch', frame):
+                    return True
+            elif not cancelled and not any(locate(context, node, frame) for node in (
+                    'BeastTrialAccept', 'BeastTrialReady', 'BeastTrialAlreadyReady', 'ShadowTeamBusy')):
+                return True
+            time.sleep(1)
+        return False
 
     def shadow_in_progress(self,context):
         frame=_capture(ContextController(context))
@@ -39,8 +64,25 @@ class DailyActivityRunner(CustomAction):
     def shadow(self,context,argv):
         controller=ContextController(context)
         def open_detail():
-            detail=context.run_task('ShadowOpen')
-            return bool(detail and detail.status.succeeded)
+            context.run_task('ShadowOpen')
+            for attempt in range(3):
+                frame = _capture(controller)
+                if locate(context, 'ShadowDetail', frame):
+                    return True
+                if attempt == 2 or not locate(context, 'ShadowBanner', frame):
+                    return False
+                print('[双影幻境] 入口暂未打开，等待队伍就绪后重试', flush=True)
+                for _ in range(10):
+                    time.sleep(1)
+                    frame = _capture(controller)
+                    if locate(context, 'ShadowDetail', frame):
+                        return True
+                    if not locate(context, 'ShadowTeamBusy', frame):
+                        break
+                if locate(context, 'ShadowTeamBusy', frame) or not locate(context, 'ShadowBanner', frame):
+                    return False
+                context.run_task('ShadowBanner')
+            return False
         resume=self.shadow_in_progress(context)
         if not resume and not open_detail():
             print('[双影幻境] 打开每日活动/双影详情失败，未标记完成',flush=True)

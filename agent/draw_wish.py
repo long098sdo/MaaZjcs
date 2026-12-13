@@ -62,7 +62,9 @@ def role_key(context, controller):
 
 
 def open_wish(context, controller):
-    for step in range(16):
+    # Short, overlapping swipes leave the entire statue visible in at least
+    # one frame. Search both directions from any saved home position.
+    for step in range(41):
         frame = _capture(controller)
         if not hit(context, 'GameAlreadyRunningMainTab', frame):
             raise ValueError('搜索雕像时离开家园')
@@ -79,7 +81,9 @@ def open_wish(context, controller):
                     return
                 if not hit(context, 'GameAlreadyRunningMainTab', frame):
                     raise ValueError('雕像点击后进入未知页面')
-        x1, x2 = (250, 500) if step < 8 else (500, 250)
+        if step == 40:
+            break
+        x1, x2 = (275, 435) if step < 16 else (435, 275)
         if not controller.post_swipe(x1, 500, x2, 500, 350).wait().succeeded:
             raise ValueError('家园滑动失败')
         time.sleep(.6)

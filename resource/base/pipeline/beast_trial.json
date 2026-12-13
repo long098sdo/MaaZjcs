@@ -43,7 +43,7 @@
             }
         },
         "action": { "type": "Click" },
-        "next": ["BeastTrialPendingReward", "BeastTrialMatch"],
+        "next": ["BeastTrialPendingReward", "BeastTrialQueued", "BeastTrialMatch"],
         "post_delay": 1200
     },
     "BeastTrialPendingReward": {
@@ -75,12 +75,20 @@
         "post_delay": 800,
         "max_hit": 3
     },
+    "BeastTrialTitle": {
+        "recognition": {"type":"OCR","param":{"roi":[0,0,350,100],"expected":["圣兽试炼"]}}
+    },
+    "BeastTrialQueued": {
+        "recognition": {"type":"OCR","param":{"roi":[370,1040,340,110],"expected":["^取消匹配$"]}},
+        "action": "DoNothing",
+        "next": ["BeastTrialWaitMatch"]
+    },
     "BeastTrialWaitMatch": {
         "recognition": "DirectHit",
         "action": { "type": "DoNothing" },
         "next": ["BeastTrialBattleStarted", "BeastTrialAlreadyReady", "BeastTrialReady", "BeastTrialAccept", "BeastTrialMatch", "BeastTrialWaitMatch"],
         "post_delay": 1000,
-        "max_hit": 300
+        "max_hit": 480
     },
     "BeastTrialAccept": {
         "recognition": {
@@ -97,7 +105,7 @@
     "BeastTrialWaitReady": {
         "recognition": "DirectHit",
         "action": { "type": "DoNothing" },
-        "next": ["BeastTrialBattleStarted", "BeastTrialAlreadyReady", "BeastTrialReady", "BeastTrialAccept", "BeastTrialMatch", "BeastTrialWaitReady"],
+        "next": ["BeastTrialBattleStarted", "BeastTrialAlreadyReady", "BeastTrialReady", "BeastTrialAccept", "BeastTrialQueued", "BeastTrialMatch", "BeastTrialWaitReady"],
         "post_delay": 1000,
         "max_hit": 60
     },
@@ -137,7 +145,7 @@
     "BeastTrialWaitForBattleStart": {
         "recognition": "DirectHit",
         "action": { "type": "DoNothing" },
-        "next": ["BeastTrialBattleStarted", "BeastTrialBattleSummary", "BeastTrialRewardPage", "BeastTrialWaitForBattleStart"],
+        "next": ["BeastTrialBattleStarted", "BeastTrialBattleSummary", "BeastTrialQueued", "BeastTrialRewardPage", "BeastTrialWaitForBattleStart"],
         "post_delay": 1000,
         "max_hit": 180,
         "focus": {

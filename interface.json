@@ -7,7 +7,7 @@
     "license": "MIT",
     "welcome": "欢迎使用 MaaZjcs!",
     "github": "https://github.com/long098sdo/MaaZjcs",
-    "version": "v1.07",
+    "version": "v1.08",
     "agent": {
         "child_exec": "python",
         "child_args": [
@@ -116,7 +116,7 @@
             "name": "羁绊冒险",
             "label": "羁绊冒险（待开发中）",
             "entry": "Adventure",
-            "description": "勾选后从笔记尝试进入羁绊冒险。该流程仍在开发中，请先手动确定冒险选项及通关条件，暂时建议取消定时勾选；测试时请单独运行并查看进度。"
+            "description": "从笔记进入羁绊冒险，处理地图上的奇景委派，并返回笔记确认剩余次数为 0。该流程只处理奇景委派。"
         },
         {
             "name": "使用体力",

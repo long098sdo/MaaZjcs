@@ -296,9 +296,19 @@ class CommissionSafe(CustomAction):
         if not controller.post_click(493,737).wait().succeeded:raise RuntimeError('前往确认失败')
         time.sleep(2)
         deadline = time.monotonic() + 25
+        dialogue_steps = 0
         while True:
+            frame = _capture(controller)
+            dialogue = locate(ctx, 'Chat', frame)
+            if dialogue:
+                dialogue_steps += 1
+                if dialogue_steps > 12 or time.monotonic() >= deadline or not click_box(controller, dialogue):
+                    raise RuntimeError('进入委托地图后未能完成剧情')
+                print('[委托] 已推进进图剧情，继续识别进度栏', flush=True)
+                time.sleep(.8)
+                continue
             try:
-                map_progress, map_total, gear = map_tracker(ctx, _capture(controller))
+                map_progress, map_total, gear = map_tracker(ctx, frame)
                 break
             except RuntimeError as error:
                 if time.monotonic() >= deadline:

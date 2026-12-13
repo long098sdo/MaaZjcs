@@ -42,12 +42,20 @@ class StoreBulkPurchase(CustomAction):
                 time.sleep(.55)
                 frame = _capture(controller)
                 gold_offer = read(frame, 'CancelStoreGoldOffer')
-                if gold_offer:
-                    cancelled = _click_box(controller, gold_offer.box)
-                    print(f'[商店购买] 罗拉不足，购买弹窗取消结果：{cancelled}', flush=True)
-                    return False
-                if read(frame, 'GroceryInsufficientGold'):
-                    print('[商店购买] 罗拉不足，停止购买及刷新', flush=True)
+                if gold_offer or read(frame, 'GroceryInsufficientGold'):
+                    if gold_offer and not _click_box(controller, gold_offer.box):
+                        return False
+                    for _ in range(8):
+                        time.sleep(.5)
+                        frame = _capture(controller)
+                        if read(frame, 'CancelStoreGoldOffer'):
+                            continue
+                        if read(frame, 'GroceryBulkButton') and read(frame, 'Treasure'):
+                            if not context.override_next('GroceryRoundResult', ['Treasure']):
+                                return False
+                            print('[商店购买] 罗拉不足，已结束杂货购买和刷新，继续宝库', flush=True)
+                            return True
+                    print('[商店购买] 未确认已回到杂货页，停止操作', flush=True)
                     return False
                 reward = read(frame, 'ReceivePrize')
                 if reward and not reward_dismissed:

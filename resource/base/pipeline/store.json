@@ -114,6 +114,9 @@
     "GroceriesPurchase": {
         "action": {"type":"Custom","param":{"custom_action":"store_bulk_purchase"}},
         "max_hit": 11,
+        "next": ["GroceryRoundResult"]
+    },
+    "GroceryRoundResult": {
         "next": ["GroceriesRefresh", "Treasure"]
     },
     "GroceryBulkButton": {
@@ -144,7 +147,7 @@
             "type": "OCR",
             "param": {
                 "roi": [0,0,720,1280],
-                "expected": ["金币不足", "金币不够", "货币不足"]
+                "expected": ["金币不足", "金币不够", "货币不足", "罗拉不足", "罗拉不够"]
             }
         },
         "action": { "type": "DoNothing" },

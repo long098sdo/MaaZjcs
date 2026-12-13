@@ -12,8 +12,7 @@
     "AdventureMain": {
         "next": [
             "[JumpBack]NotePage",
-            "[JumpBack]EnterAdventurePage",
-            "LeaveCurrentPage"
+            "EnterAdventurePage"
         ]
     },
     "EnterAdventurePage": {
@@ -44,9 +43,35 @@
             }
         },
         "next": [
+            "[JumpBack]SelectAvailableAdventure",
             "[JumpBack]SelectAdventure",
-            "End"
+            "AdventureReturnForVerification"
         ]
+    },
+    "SelectAvailableAdventure": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "roi": [25, 155, 675, 605],
+                "template": "adventure/available_badge.png",
+                "threshold": 0.9
+            }
+        },
+        "action": {"type":"Click","param":{"target_offset":[-42,41,0,0]}},
+        "next": ["FinishedAdventurePage", "QuickSelectAdventureMember"],
+        "post_delay": 900,
+        "max_hit": 8
+    },
+    "AdventureReturnForVerification": {
+        "recognition": {"type":"OCR","param":{"roi":[0,20,250,72],"expected":["羁绊冒险"]}},
+        "action": {"type":"Click","param":{"target":[52,1202,37,35]}},
+        "post_delay": 1000,
+        "next": ["AdventureVerified"]
+    },
+    "AdventureVerified": {
+        "recognition": {"type":"OCR","param":{"roi":[426,184,214,47],"expected":["奇景委派[：: ]*0\\s*[/／]\\s*[1-9][0-9]?$"]}},
+        "timeout": 4500,
+        "focus": {"Node.Action.Succeeded":{"content":"已在笔记确认奇景委派剩余次数为 0","display":["log"]}}
     },
     "FinishedAdventurePage": {
         "recognition": {
@@ -74,7 +99,7 @@
                     "adventure/purple_card.png",
                     "adventure/purple_gift.png",
                     "adventure/purple_star.png",
-                    "adventure/purple_star.png",
+                    "adventure/purple_fruit.png",
                     "adventure/blue_ball.png",
                     "adventure/pet_ball.png"
                 ]
@@ -86,7 +111,8 @@
         "next": [
             "FinishedAdventurePage",
             "QuickSelectAdventureMember"
-        ]
+        ],
+        "max_hit": 8
     },
     "QuickSelectAdventureMember": {
         "recognition": {
@@ -150,6 +176,7 @@
             "param": {
                 "target": [322,858,68,58]
             }
-        }
+        },
+        "post_delay": 1800
     }
 }
