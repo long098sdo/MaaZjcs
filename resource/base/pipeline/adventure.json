@@ -45,9 +45,20 @@
         "next": [
             "[JumpBack]SelectAvailableAdventure",
             "[JumpBack]SelectAdventure",
-            "AdventureReturnForVerification"
+            "AdventureChallenge"
         ]
     },
+    "AdventureChallenge": {
+        "action":{"type":"Custom","param":{"custom_action":"adventure_challenge","custom_action_param":{"enabled":true}}},
+        "next":["AdventureReturnForVerification"]
+    },
+    "AdventureChallengeButton":{"recognition":{"type":"OCR","param":{"roi":[211,1062,296,74],"expected":["^挑战"]}}},
+    "AdventureChallengeStage":{"recognition":{"type":"OCR","param":{"roi":[12,124,695,650],"expected":["第[0-9]+关"]}}},
+    "AdventureChallengeStart":{"recognition":{"type":"OCR","param":{"roi":[182,889,360,139],"expected":["^开始战斗$"]}}},
+    "AdventureChallengeRound":{"recognition":{"type":"OCR","param":{"roi":[256,0,260,80],"expected":["回合.*[0-9]+[/／]15"]}}},
+    "AdventureChallengeResult":{"recognition":{"type":"OCR","param":{"roi":[95,175,530,525],"expected":[".+"]}}},
+    "AdventureChallengeFooter":{"recognition":{"type":"OCR","param":{"roi":[90,960,630,320],"expected":[".+"]}}},
+    "AdventureChallengeEnd":{"recognition":{"type":"OCR","param":{"roi":[120,998,480,148],"expected":["已全部通关","已通关全部","全部挑战完成","已达最高关卡"]}}},
     "SelectAvailableAdventure": {
         "recognition": {
             "type": "TemplateMatch",

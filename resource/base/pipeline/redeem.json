@@ -1,4 +1,6 @@
 {
+    "RedeemOfficialSetting": {"attach":{"enabled":false}},
+    "RedeemCommunitySetting": {"attach":{"enabled":true}},
     "RedeemCode": {
         "next": ["RedeemBatch"]
     },
@@ -11,8 +13,7 @@
             "param": {
                 "custom_action": "redeem_codes",
                 "custom_action_param": {
-                    "codes": "",
-                    "auto_official": false
+                    "codes": ""
                 }
             }
         }

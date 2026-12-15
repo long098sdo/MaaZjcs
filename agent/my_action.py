@@ -16,9 +16,10 @@ from collab_activity import CollabBattleRunner, CollabPuzzleRunner, CollabPuzzle
 AgentServer.register_custom_action('collab_entry_scan',CollabEntryScan())
 AgentServer.register_custom_action('collab_daily_gift', CollabDailyGift())
 from daily_activity import DailyActivityRunner
+from daily_dungeon import DailyDungeon
+from adventure_challenge import AdventureChallenge
+AgentServer.register_custom_action('adventure_challenge', AdventureChallenge())
 from spooky_rewards import SpookyRewards
-from circuit_runner import CircuitRunner
-from match3_runner import Match3Runner
 from commission_safe import CommissionSafe
 from draw_tree import DailyTreeDraw, FindTree
 from draw_wish import WishRunner
@@ -28,8 +29,6 @@ AgentServer.register_custom_action('find_tree_verified', FindTree())
 AgentServer.register_custom_action('wish_runner', WishRunner())
 AgentServer.register_custom_action('country_gacha_runner', CountryGachaRunner())
 AgentServer.register_custom_action('commission_safe',CommissionSafe())
-AgentServer.register_custom_action('match3_runner',Match3Runner())
-AgentServer.register_custom_action('circuit_runner',CircuitRunner())
 AgentServer.register_custom_action('spooky_free_rewards',SpookyRewards())
 from energy_verified import EnergySelectAll, EnergyRecordPlan, EnergyVerifyConsumption, EnergyWaitConsumption
 from friend_rewards import FriendRewards
@@ -42,6 +41,7 @@ AgentServer.register_custom_action('energy_record_plan',EnergyRecordPlan())
 AgentServer.register_custom_action('energy_verify_consumption',EnergyVerifyConsumption())
 
 AgentServer.register_custom_action('daily_activity_runner', DailyActivityRunner())
+AgentServer.register_custom_action('daily_dungeon', DailyDungeon())
 
 AgentServer.register_custom_action('guild_friendship_collect', GuildFriendshipCollect())
 AgentServer.register_custom_action('store_bulk_purchase', StoreBulkPurchase())

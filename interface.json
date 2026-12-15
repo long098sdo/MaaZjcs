@@ -7,7 +7,7 @@
     "license": "MIT",
     "welcome": "欢迎使用 MaaZjcs!",
     "github": "https://github.com/long098sdo/MaaZjcs",
-    "version": "v1.08",
+    "version": "v1.09",
     "agent": {
         "child_exec": "python",
         "child_args": [
@@ -113,10 +113,18 @@
             ]
         },
         {
+            "name": "日常副本",
+            "entry": "DailyDungeon",
+            "default_check": false,
+            "description": "按当天累计领奖次数补足目标。默认仙海云舟·炼狱，仅领 S 级。低于所选评级时跳过领奖并重新匹配，单次任务最多匹配 8 局。评级不明时停止。每天前两次免费，目标 3 或 4 次会在匹配前购买额外次数（100、150 晨星）。可为真人队友点赞。",
+            "option": ["日常副本地图","日常副本难度","日常副本次数","副本点赞队友","副本最低领奖评级"]
+        },
+        {
             "name": "羁绊冒险",
-            "label": "羁绊冒险（待开发中）",
+            "label": "羁绊冒险",
             "entry": "Adventure",
-            "description": "从笔记进入羁绊冒险，处理地图上的奇景委派，并返回笔记确认剩余次数为 0。该流程只处理奇景委派。"
+            "description": "先处理奇景委派，再按设置挑战下一关。胜利后继续推进，单次最多挑战 10 关，首次战败即停。不刷新奇景、不购买次数。最后返回笔记核对委派次数。",
+            "option": ["羁绊冒险挑战"]
         },
         {
             "name": "使用体力",
@@ -155,16 +163,6 @@
             "description":"设置当天总完成目标（0–4）。程序从列表顶部按顺序处理，按剩余免费提交次数计算当天已完成的次数。需要时前往地图战斗或采集。提交可能消耗委托材料，只用可确认的免费次数。"
         },
         {
-            "name":"糖果消消夜",
-            "label": "糖果消消夜（待开发中）","entry":"CandyNight","default_check":false,
-            "description":"从精彩活动的惊魂派对寻找糖果消消夜，当前流程面向闯关模式。程序识别棋盘后只做相邻交换，等待每步消除，再确认通关和奖励。竞速模式与道具购买请手动处理；活动变更时建议先单项观察。"
-        },
-        {
-            "name":"能量回路",
-            "label": "能量回路（待开发中）","entry":"EnergyCircuit","default_check":false,
-            "description":"从精彩活动查找菲涅克的谜题，自动识别并交换石板，逐步核对棋盘和领取状态。只处理可识别的关卡，不使用道具；入口随活动开放，初次使用建议单独运行观察。"
-        },
-        {
             "name": "领取奖励",
             "entry": "Prize",
             "description": "勾选要领取的子项，建议保留领取免费奖励和禁止消耗钻石。可分别设置日常、周常、签到、秘宝、好友、活动、巡礼、商城及馈赠；委托默认跳过，建议视材料需求手动决定。日常复核只检查已经勾选的任务，未勾选的日常副本不会启动。",
@@ -195,10 +193,11 @@
             "name": "使用兑换码",
             "label": "使用兑换码",
             "entry": "RedeemCode",
-            "description": "勾选此任务后，可自动检查 TapTap 官方公告并兑换新码，手动列表也可继续使用。按角色记录已确认的兑换结果，当天结果不明的码不会反复提交。可随日常定时运行，也可只勾选此项测试。",
+            "description": "自动获取开启后，合并 TapTap 官方公告、可选的社区补充码和手动列表。保留近 30 天的网络码，按角色跳过已确认结果。当天结果不明的码不会反复提交。",
             "option": [
                 "自动获取官方兑换码",
-                "兑换码列表"
+                "兑换码列表",
+                "社区兑换码补充"
             ]
         },
         {
@@ -230,6 +229,58 @@
         }
     ],
     "option": {
+        "羁绊冒险挑战": {
+            "type": "switch", "label": "自动挑战", "default_case": "Yes",
+            "cases": [
+                {"name":"Yes","label":"委派后挑战","pipeline_override":{"AdventureChallenge":{"action":{"param":{"custom_action_param":{"enabled":true}}}}}},
+                {"name":"No","label":"仅处理委派","pipeline_override":{"AdventureChallenge":{"action":{"param":{"custom_action_param":{"enabled":false}}}}}}
+            ]
+        },
+        "日常副本地图": {
+            "type": "select", "label": "日常副本地图", "default_case": "仙海云舟",
+            "cases": [
+                {"name":"仙海云舟","label":"仙海云舟","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"仙海云舟"}}}},
+                {"name":"结晶螺旋树","label":"结晶螺旋树","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"结晶螺旋树"}}}},
+                {"name":"古剑城","label":"古剑城","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"古剑城"}}}},
+                {"name":"青云观","label":"青云观","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"青云观"}}}},
+                {"name":"源水大社","label":"源水大社","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"源水大社"}}}},
+                {"name":"海之宫遗迹","label":"海之宫遗迹","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"海之宫遗迹"}}}},
+                {"name":"机神山","label":"机神山","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"机神山"}}}}
+            ]
+        },
+        "日常副本难度": {
+            "type": "select", "label": "日常副本难度", "default_case": "炼狱",
+            "cases": [
+                {"name":"炼狱","label":"炼狱","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"炼狱"}}}},
+                {"name":"噩梦","label":"噩梦","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"噩梦"}}}},
+                {"name":"困难","label":"困难","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"困难"}}}},
+                {"name":"普通","label":"普通","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"普通"}}}}
+            ]
+        },
+        "日常副本次数": {
+            "type": "select", "label": "日常副本次数", "default_case": "4",
+            "cases": [
+                {"name":"4","label":"每天 4 次（最多 250 晨星）","pipeline_override":{"DungeonSettingTarget":{"attach":{"target":4}}}},
+                {"name":"3","label":"每天 3 次（最多 100 晨星）","pipeline_override":{"DungeonSettingTarget":{"attach":{"target":3}}}},
+                {"name":"2","label":"每天 2 次（免费）","pipeline_override":{"DungeonSettingTarget":{"attach":{"target":2}}}},
+                {"name":"1","label":"每天 1 次（免费）","pipeline_override":{"DungeonSettingTarget":{"attach":{"target":1}}}}
+            ]
+        },
+        "副本最低领奖评级": {
+            "type": "select", "label": "副本最低领奖评级", "default_case": "S",
+            "cases": [
+                {"name":"S","label":"S（仅 S）","pipeline_override":{"DungeonSettingGrade":{"attach":{"grade":"S"}}}},
+                {"name":"A","label":"A 及以上（A、S）","pipeline_override":{"DungeonSettingGrade":{"attach":{"grade":"A"}}}},
+                {"name":"B","label":"B 及以上（B、A、S）","pipeline_override":{"DungeonSettingGrade":{"attach":{"grade":"B"}}}}
+            ]
+        },
+        "副本点赞队友": {
+            "type": "switch", "label": "副本点赞队友", "default_case": "Yes",
+            "cases": [
+                {"name":"Yes","label":"点赞","pipeline_override":{"DungeonSettingLike":{"attach":{"like":true}}}},
+                {"name":"No","label":"跳过","pipeline_override":{"DungeonSettingLike":{"attach":{"like":false}}}}
+            ]
+        },
         "结束后关闭MuMu": {
             "type": "switch",
             "label": "结束后关闭 MuMu 实例",
@@ -870,12 +921,20 @@
         },
         "自动获取官方兑换码": {
             "type": "switch",
-            "label": "自动获取并兑换官方新码",
-            "description": "本任务执行时每天检查一次 TapTap 官方公告，将正文中明确标注的新码与手动列表合并后兑换。关掉后仅处理手动列表。",
+            "label": "自动获取并兑换新码",
+            "description": "检查 TapTap 官方公告，失败时重试并切换备用入口。成功后当天复用缓存，未完整获取时下次执行再检查。关闭后仅处理手动列表。",
             "default_case": "No",
             "cases": [
-                {"name":"Yes","label":"开启","pipeline_override":{"RedeemBatch":{"action":{"param":{"custom_action_param":{"auto_official":true}}}}}},
-                {"name":"No","label":"关闭","pipeline_override":{"RedeemBatch":{"action":{"param":{"custom_action_param":{"auto_official":false}}}}}}
+                {"name":"Yes","label":"开启","pipeline_override":{"RedeemOfficialSetting":{"attach":{"enabled":true}}}},
+                {"name":"No","label":"关闭","pipeline_override":{"RedeemOfficialSetting":{"attach":{"enabled":false}}}}
+            ]
+        },
+        "社区兑换码补充": {
+            "type": "switch", "label": "补充 TapTap 社区码", "default_case": "Yes",
+            "description": "仅在自动获取开启时生效。自动尝试游戏论坛和兑换码专区中玩家明确标注的兑换码。社区码未经官方确认，关闭后仅使用官方码和手动码。",
+            "cases": [
+                {"name":"Yes","label":"开启","pipeline_override":{"RedeemCommunitySetting":{"attach":{"enabled":true}}}},
+                {"name":"No","label":"关闭","pipeline_override":{"RedeemCommunitySetting":{"attach":{"enabled":false}}}}
             ]
         },
         "兑换码列表": {

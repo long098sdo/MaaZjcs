@@ -3,14 +3,14 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 from maa.custom_action import CustomAction
 from collab_activity import ContextController, _capture
 from draw_quota_journal import QuotaJournal
 from draw_wish import hit, role_key
-from redeem_feed import CHINA, check_announcements
+from redeem_feed import CHINA, WINDOW, check_announcements, check_community
 
 STATE = Path(__file__).resolve().parents[1] / 'config' / 'redeem'
 RESULT_NODES = {
@@ -41,25 +41,43 @@ def save_state(path, state):
     os.replace(staging, path)
 
 
-def official_codes(today):
-    path = STATE / 'official.json'
+def cached_codes(today, filename, label, check):
+    path = STATE / filename
     state = read_state(path)
     codes = {code: item for code, item in state.get('codes', {}).items()
-             if (today - timedelta(days=14)).isoformat() <= item['published'] <= today.isoformat()}
-    if state.get('checked') == today.isoformat():
-        return list(codes), state.get('complete', True)
+             if (today - WINDOW).isoformat() <= item['published'] <= today.isoformat()}
+    if (state.get('checked') == today.isoformat() and state.get('complete') is True
+            and state.get('version') == 2):
+        print(f'[兑换码] 使用今日{label}缓存 {len(codes)} 个', flush=True)
+        return list(codes), True
     try:
-        fresh, complete = check_announcements(today)
+        fresh, complete = check(today)
     except (OSError, ValueError) as exc:
-        print(f'[兑换码] 官方公告检查失败：{exc}', flush=True)
+        print(f'[兑换码] {label}检查失败：{exc}', flush=True)
         fresh, complete = {}, False
+    added = len(fresh.keys() - codes.keys())
     for code, item in fresh.items():
         if code not in codes:
-            print(f"[兑换码] 发现官方码：{code}，发布于 {item['published']}，{item['source']}", flush=True)
+            print(f"[兑换码] 发现{label}码：{code}，发布于 {item['published']}，{item['source']}", flush=True)
         if code not in codes or item['published'] >= codes[code]['published']:
             codes[code] = item
-    save_state(path, {'checked': today.isoformat(), 'complete': complete, 'codes': codes})
+    print(f'[兑换码] {label}新增 {added} 个，近 30 天共 {len(codes)} 个，'
+          + ('检查完成' if complete else '读取不全，下次执行重试'), flush=True)
+    save_state(path, {'version': 2, 'checked': today.isoformat(), 'complete': complete, 'codes': codes})
     return list(codes), complete
+
+
+def official_codes(today):
+    return cached_codes(today, 'official.json', '官方', check_announcements)
+
+
+def settings(context, argv):
+    # MFA replaces the entire custom_action_param when applying the manual list.
+    param = json.loads(argv.custom_action_param or '{}')
+    for name, key in [('RedeemOfficialSetting','auto_official'), ('RedeemCommunitySetting','community')]:
+        node = context.get_node_data(name) or {}
+        param[key] = (node.get('attach') or {}).get('enabled', param.get(key, False)) is True
+    return param
 
 
 def run_task(context, node, override=None):
@@ -91,7 +109,7 @@ def verify_result(context, controller):
 class RedeemCodes(CustomAction):
     def run(self, context, argv):
         try:
-            param = json.loads(argv.custom_action_param or '{}')
+            param = settings(context, argv)
             today = datetime.now(CHINA).date()
             with QuotaJournal(STATE / 'task.json').exclusive_run():
                 return self.redeem(context, param, today)
@@ -102,7 +120,12 @@ class RedeemCodes(CustomAction):
     def redeem(self, context, param, today):
         manual = re.split(r'[\r\n,，;；]+', param.get('codes', ''))
         official, source_ok = official_codes(today) if param.get('auto_official') is True else ([], True)
-        codes = dict.fromkeys(code.strip() for code in [*official, *manual] if code.strip())
+        community = []
+        if param.get('auto_official') is True and param.get('community') is True:
+            community, _ = cached_codes(today, 'community.json', '社区', check_community)
+        codes = dict.fromkeys(code.strip() for code in [*official, *manual, *community] if code.strip())
+        print(f'[兑换码] 官方 {len(official)}，手动 {sum(bool(x.strip()) for x in manual)}，'
+              f'社区 {len(community)}，合并去重后 {len(codes)} 个', flush=True)
         if not codes:
             print('[兑换码] 没有待兑换的码', flush=True)
             return source_ok
@@ -115,6 +138,7 @@ class RedeemCodes(CustomAction):
         day = today.isoformat()
         verified = source_ok
         skipped = 0
+        results = {}
         for code in codes:
             previous = history.get(code, {})
             if previous.get('status') in RESULT_NODES:
@@ -137,6 +161,7 @@ class RedeemCodes(CustomAction):
             history[code]['status'] = status
             save_state(path, history)
             label = RESULT_NODES[status][1] if status in RESULT_NODES else '结果未确认，留待下次检查'
+            results[label] = results.get(label, 0) + 1
             print(f'[兑换码] {code}：{label}', flush=True)
             if not run_task(context, 'RedeemCleanup'):
                 return False
@@ -144,4 +169,6 @@ class RedeemCodes(CustomAction):
                 verified = False
         if skipped:
             print(f'[兑换码] 跳过 {skipped} 个已有确认结果的码', flush=True)
+        print(f'[兑换码] 本次提交 {sum(results.values())} 个 ' +
+              '，'.join(f'{key} {n}' for key,n in results.items()), flush=True)
         return verified

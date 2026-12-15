@@ -126,7 +126,7 @@ interface['version'] = args.version
 interface.pop('github', None)
 for task in interface['task']:
     task['default_check'] = False
-pending_order = ['Adventure', 'Fruit', 'EnergyCircuit', 'CandyNight', 'Equipment']
+pending_order = ['Fruit', 'Equipment']
 pending = {task['entry']: task for task in interface['task'] if task['entry'] in pending_order}
 interface['task'] = ([task for task in interface['task'] if task['entry'] not in pending]
                      + [pending[entry] for entry in pending_order])

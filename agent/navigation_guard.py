@@ -178,16 +178,6 @@ class NavigationGuard(CustomAction):
                     time.sleep(1)
                     print('[页面复核] 检测到限时礼包，点击弹窗外空白处', flush=True)
                     continue
-                if locate(context,'CandySuccess',frame) and locate(context,'CandyReward',frame):
-                    exit_button=locate(context,'CandySuccessExit',frame)
-                    if not exit_button or not click_box(controller,exit_button):return False
-                    time.sleep(1)
-                    continue
-                if locate(context,'CircuitSuccessTitle',frame):
-                    exit_button=locate(context,'CircuitSuccessExit',frame)
-                    if not exit_button or not click_box(controller,exit_button):return False
-                    time.sleep(1)
-                    continue
                 if locate(context,'ShadowExitVote',frame):
                     if not controller.post_click(227,737).wait().succeeded:
                         return False
