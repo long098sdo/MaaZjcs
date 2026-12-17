@@ -97,16 +97,17 @@ class DailyActivityRunner(CustomAction):
             if not match or not _click_box(controller,match.box):
                 print('[双影幻境] 未识别到匹配按钮或点击失败，未标记完成',flush=True)
                 return False
-            deadline=time.monotonic()+300
+            since=time.monotonic()
+            deadline=since+330
+            retried=False
+            idle=0
             ready=False
             started=False
             while time.monotonic()<deadline:
                 frame=_capture(controller)
-                if locate(context,'ShadowBattle',frame):
-                    started=True
-                    break
                 accept=locate(context,'ShadowAccept',frame)
                 if accept:
+                    idle=0
                     if not _click_box(controller,accept.box): return False
                     time.sleep(1)
                     continue
@@ -116,9 +117,22 @@ class DailyActivityRunner(CustomAction):
                     if button:
                         if not _click_box(controller,button.box): return False
                         ready=True
+                # The preparation screen already shows round 0 and wave 1.
+                if locate(context,'ShadowBattle',frame) or locate(context,'ShadowBattleWave',frame):
+                    started=True
+                    break
+                if not retried and time.monotonic()-since>10:
+                    match=self.idle_match(context,frame)
+                    idle=idle+1 if match else 0
+                    if idle>=2:
+                        if not _click_box(controller,match.box): return False
+                        retried=True
+                        ready=False
+                        deadline=time.monotonic()+330
+                        print('[双影幻境] 已返回匹配页，重新匹配一次',flush=True)
                 time.sleep(1)
             if not started:
-                print('[双影幻境] 匹配/准备5分钟内未进入战斗',flush=True)
+                print('[双影幻境] 匹配/准备超时，未进入战斗',flush=True)
                 return False
             print('[双影幻境] 已进入战斗，等待3分钟；不重复点击准备',flush=True)
             time.sleep(180)
@@ -147,6 +161,13 @@ class DailyActivityRunner(CustomAction):
                 print('[双影幻境] 战斗后未回到活动界面',flush=True)
                 return False
         return self.claim_shadow(context)
+
+    def idle_match(self,context,frame):
+        if not locate(context,'ShadowDetail',frame) or any(
+                locate(context,node,frame) for node in ('BeastTrialQueued','ShadowAlreadyReady',
+                                                       'ShadowReady','ShadowTeamBusy','ShadowReward')):
+            return None
+        return locate(context,'ShadowMatch',frame)
 
     def already_claimed(self,context,frame):
         progress=locate(context,'ShadowProgress',frame)

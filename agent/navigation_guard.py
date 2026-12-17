@@ -1,6 +1,7 @@
 """Bounded recovery from exploration dialogs; never cancel a running hosting job."""
 import time
 import json
+import hashlib
 from maa.custom_action import CustomAction
 from maa.custom_recognition import CustomRecognition
 from collab_activity import ContextController, _capture
@@ -8,6 +9,37 @@ from home_coordinates import open_home_destination
 
 _swipe_counts = {}
 _feile_left_edges = set()
+_next_restart = {}
+
+
+class StaticPage:
+    def __init__(self):
+        self.key = None
+        self.count = 0
+
+    def observe(self, frame, now):
+        key = hashlib.blake2s(frame.tobytes()).digest()
+        if self.key != key:
+            self.key, self.since, self.count = key, now, 0
+        self.count += 1
+        return self.count >= 5 and now - self.since >= 30
+
+
+def restart_stuck_game(context, controller, frame, now):
+    device = controller.uuid
+    if now < _next_restart.get(device, 0) or locate(context, 'RecoveryBusy', frame):
+        return False
+    if _capture(controller).tobytes() != frame.tobytes():
+        return False
+    _next_restart[device] = now + 900
+    print('[页面复核] 未知画面持续静止，重启游戏并重新核对主界面', flush=True)
+    for node in ('Shutdown', 'StartGame'):
+        result = context.run_task(node)
+        if not result or not result.status.succeeded:
+            print(f'[页面复核] 恢复失败：{node}', flush=True)
+            return False
+        time.sleep(2)
+    return True
 
 
 class FeileSearchTurn(CustomRecognition):
@@ -89,15 +121,22 @@ class NavigationGuard(CustomAction):
         gift_attempts = 0
         profile_attempts = 0
         entry_attempts = 0
+        stuck = StaticPage()
+        attempted = False
+        unknown = False
         try:
             while time.monotonic() < deadline:
                 frame = _capture(controller)
-                transition = next((node for node in ('SeasonSettlementContinue', 'EnterGame', 'EnterGameTitleScreen',
+                if not unknown:
+                    stuck = StaticPage()
+                unknown = False
+                transition = next((node for node in ('SeasonLevelNotice', 'DungeonLeaveUnclaimed', 'CloseAnnouncement',
+                                                     'SeasonSettlementContinue', 'EnterGame', 'EnterGameTitleScreen',
                                                      'DismissApplicationOverlay', 'DismissCorporatePromo')
                                    if locate(context, node, frame)), None)
                 if transition:
                     entry_attempts += 1
-                    if entry_attempts > 3:
+                    if entry_attempts > 6:
                         print('[页面复核] 启动提示或弹窗仍未关闭', flush=True)
                         return False
                     result = context.run_task(transition)
@@ -259,6 +298,13 @@ class NavigationGuard(CustomAction):
                         return False
                     time.sleep(1)
                     continue
+                unknown = True
+                if not attempted and stuck.observe(frame, time.monotonic()):
+                    attempted = True
+                    if restart_stuck_game(context, controller, frame, time.monotonic()):
+                        entry_attempts = 0
+                        hosting_done = False
+                        continue
                 time.sleep(1)
             print('[页面复核] 超时，未确认托管结束或主界面，停止任务', flush=True)
             return False

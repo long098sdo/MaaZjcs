@@ -1,7 +1,8 @@
 {
     "DailyDungeon": {"action":{"type":"Custom","param":{"custom_action":"daily_dungeon"}},"max_hit":8},
     "DungeonSettingGrade": {"attach":{"grade":"S"}},
-    "DungeonGrade": {"recognition":{"type":"OCR","param":{"roi":[240,145,240,197],"only_rec":true,"expected":["^[SABCD]$"]}}},
+    "DungeonGrade": {"recognition":{"type":"OCR","param":{"roi":[250,160,220,163],"only_rec":true,"expected":["^[SABCD]$"]}}},
+    "DungeonGradeWide": {"recognition":{"type":"OCR","param":{"roi":[240,145,240,197],"only_rec":true,"expected":["^[SABCD]$"]}}},
     "DungeonSettingMap": {"attach":{"map":"仙海云舟"}},
     "DungeonSettingDifficulty": {"attach":{"difficulty":"炼狱"}},
     "DungeonSettingTarget": {"attach":{"target":2}},

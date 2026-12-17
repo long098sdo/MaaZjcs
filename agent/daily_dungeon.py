@@ -238,17 +238,17 @@ class Session:
 
     def grade(self):
         previous = None
-        for _ in range(5):
+        for _ in range(14):
             f = self.frame()
             require('领取奖励' in self.read(f, 'Claim') and '掉落奖励' in self.read(f, 'Summary'),
                     '评级复核时已离开结算页')
-            rows = self.read(f, 'Grade')
+            rows = set(self.read(f, 'Grade')) | set(self.read(f, 'GradeWide'))
             grade = next(iter(rows)) if len(rows) == 1 else None
             if grade in ('S', 'A', 'B', 'C', 'D') and grade == previous:
                 return grade
             previous = grade
             time.sleep(.35)
-        raise ValueError('无法稳定识别结算评级，未领取奖励')
+        return None
 
     def skip_reward(self, left):
         self.tap(71, 1215)
@@ -258,7 +258,8 @@ class Session:
                 break
             dialog = self.read(f, 'Confirm')
             text = ''.join(sorted(dialog, key=dialog.get))
-            if '确定' in dialog and '取消' in dialog and '放弃' in text and '奖励' in text:
+            exit_prompt = re.search(r'尚未领取日常副本奖励[，,]是否要退出副本', text)
+            if '确定' in dialog and '取消' in dialog and (exit_prompt or ('放弃' in text and '奖励' in text)):
                 require(not any(s in text for s in ('消耗','购买','晨星','钻石')), '放弃提示涉及消耗')
                 self.tap(*dialog['确定'])
                 break
@@ -286,6 +287,9 @@ class Session:
                     count += 1
             print(f'[日常副本] 点击队友点赞 {count} 次', flush=True)
         grade = self.grade()
+        if grade is None:
+            self.skip_reward(left)
+            raise ValueError('无法稳定识别结算评级，已退出并确认保留领奖次数')
         print(f'[日常副本] 本局评级 {grade}，最低领奖评级 {self.minimum}', flush=True)
         if 'DCBAS'.index(grade) < 'DCBAS'.index(self.minimum):
             self.skip_reward(left)

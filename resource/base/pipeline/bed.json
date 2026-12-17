@@ -89,6 +89,7 @@
             }
         },
         "next": [
+            "[JumpBack]SeasonLevelNotice",
             "[JumpBack]CloseGift",
             "BedClaimProduction",
             "FreeAcceleration",

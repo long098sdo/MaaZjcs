@@ -1,5 +1,6 @@
 {
     "Adventure": {
+        "action": {"type":"Custom","param":{"custom_action":"navigation_guard"}},
         "next": [
             "[JumpBack]CancelFortuneFruitSpend",
             "[JumpBack]LeaveCurrentPage",
@@ -11,6 +12,9 @@
     },
     "AdventureMain": {
         "next": [
+            "[JumpBack]CloseAnnouncement",
+            "[JumpBack]EnterGame",
+            "[JumpBack]EnterGameTitleScreen",
             "[JumpBack]NotePage",
             "EnterAdventurePage"
         ]

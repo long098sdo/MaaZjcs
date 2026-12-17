@@ -1,4 +1,25 @@
 {
+    "SeasonLevelNotice": {
+        "recognition":{"type":"And","param":{"all_of":[
+            {"recognition":{"type":"OCR","param":{"roi":[68,205,589,112],"expected":["^已开放赛季等级$"]}}},
+            {"recognition":{"type":"OCR","param":{"roi":[53,921,610,84],"expected":["赛季结束时.*赛季等级"]}}},
+            {"recognition":{"type":"OCR","param":{"roi":[223,1020,274,92],"expected":["^确定$"]}}}
+        ]}},
+        "action":{"type":"Click","param":{"target":[350,1056,20,18]}},
+        "post_delay":1000,"max_hit":2
+    },
+    "RecoveryBusy": {
+        "recognition":{"type":"OCR","param":{"roi":[0,0,720,1280],"expected":["托管|匹配|回合|战斗|准备|波次|下载|更新中|加载中|验证|登录|支付|购买|领取奖励|倒计时"]}}
+    },
+    "DungeonLeaveUnclaimed": {
+        "recognition":{"type":"And","param":{"all_of":[
+            {"recognition":{"type":"OCR","param":{"roi":[81,388,558,433],"expected":["^尚未领取日常副本奖励[，,]是否要退出副本[？?]?$"]}}},
+            {"recognition":{"type":"OCR","param":{"roi":[98,684,260,95],"expected":["^取消$"]}}},
+            {"recognition":{"type":"OCR","param":{"roi":[363,684,270,95],"expected":["^确定$"]}}}
+        ]}},
+        "action":{"type":"Click","param":{"target":[480,727,14,14]}},
+        "post_delay":1000
+    },
     "HomeVisitorLetter": {
         "recognition": {"type":"And","param":{"all_of":[
             {"recognition":{"type":"OCR","param":{"roi":[150,355,425,58],"expected":["^亲爱的"]}}},

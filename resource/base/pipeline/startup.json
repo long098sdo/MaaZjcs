@@ -3,6 +3,7 @@
         "post_wait_freezes": 1000,
         "timeout": 60000,
         "next": [
+            "[JumpBack]SeasonLevelNotice",
             "[JumpBack]CancelFortuneFruitSpend",
             "[JumpBack]SeasonSettlementContinue",
             "[JumpBack]DismissApplicationOverlay",
@@ -35,6 +36,7 @@
             }
         },
         "next": [
+            "[JumpBack]SeasonLevelNotice",
             "[JumpBack]SeasonSettlementContinue",
             "[JumpBack]DismissApplicationOverlay",
             "GameAlreadyRunningOverlay",
