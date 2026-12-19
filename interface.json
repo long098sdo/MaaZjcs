@@ -7,7 +7,7 @@
     "license": "MIT",
     "welcome": "欢迎使用 MaaZjcs!",
     "github": "https://github.com/long098sdo/MaaZjcs",
-    "version": "v1.10",
+    "version": "v1.11",
     "agent": {
         "child_exec": "python",
         "child_args": [
@@ -116,8 +116,8 @@
             "name": "日常副本",
             "entry": "DailyDungeon",
             "default_check": false,
-            "description": "按当天累计领奖次数补足目标。默认仙海云舟·炼狱，仅领 S 级。低于所选评级时跳过领奖并重新匹配，单次任务最多匹配 8 局。评级不明时停止。每天前两次免费，目标 3 或 4 次会在匹配前购买额外次数（100、150 晨星）。可为真人队友点赞。",
-            "option": ["日常副本地图","日常副本难度","日常副本次数","副本点赞队友","副本最低领奖评级"]
+            "description": "自动模式打已开放所选难度的最新副本。指定模式只打所选地图。评级不达标时保留领奖次数，不换图，最多匹配 8 局。每天前两次免费，需开启晨星购买才可补足第 3、4 次。",
+            "option": ["日常副本模式","日常副本地图","日常副本难度","日常副本次数","副本最低领奖评级","副本点赞队友","副本晨星购买"]
         },
         {
             "name": "羁绊冒险",
@@ -145,10 +145,15 @@
         {
             "name": "公会",
             "entry": "Guild",
-            "description": "在公会设置填写捐赠的每日累计上限和首领挑战次数；不想执行相应操作填 0。还会检查大厅挂机奖励、田园水滴和鸡舍扫帚并领取友情币。首领已有成员挑战时仍可加入，程序复核发起挑战和可用次数。",
+            "description": "捐赠和首领挑战可分别填 0 跳过。公会战独立开关，默认关闭，仅周一、三、五北京时间 10:00–22:00 对战期执行，建议安排在 20:00。不会自动报名或修改防守。",
             "option": [
                 "公会捐赠上限",
-                "公会首领次数"
+                "公会首领次数",
+                "公会战",
+                "公会战进攻次数",
+                "公会战策略",
+                "公会战优先低战力",
+                "公会战优先残血"
             ]
         },
         {
@@ -236,8 +241,22 @@
                 {"name":"No","label":"仅处理委派","pipeline_override":{"AdventureChallenge":{"action":{"param":{"custom_action_param":{"enabled":false}}}}}}
             ]
         },
+        "日常副本模式": {
+            "type":"select","label":"副本模式","default_case":"自动打最新可打副本",
+            "cases":[
+                {"name":"自动打最新可打副本","label":"自动打最新可打副本","pipeline_override":{"DungeonSettingMode":{"attach":{"mode":"playable"}}}},
+                {"name":"指定副本","label":"指定副本","pipeline_override":{"DungeonSettingMode":{"attach":{"mode":"fixed"}}}}
+            ]
+        },
+        "副本晨星购买": {
+            "type":"switch","label":"允许晨星购买额外次数（第 3 次 100，第 4 次 150）","default_case":"Yes",
+            "cases":[
+                {"name":"Yes","label":"允许","pipeline_override":{"DungeonSettingPurchase":{"attach":{"purchase":true}}}},
+                {"name":"No","label":"禁止，最多 2 次","pipeline_override":{"DungeonSettingPurchase":{"attach":{"purchase":false}}}}
+            ]
+        },
         "日常副本地图": {
-            "type": "select", "label": "日常副本地图", "default_case": "仙海云舟",
+            "type": "select", "label": "日常副本地图（仅指定模式）", "default_case": "仙海云舟",
             "cases": [
                 {"name":"仙海云舟","label":"仙海云舟","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"仙海云舟"}}}},
                 {"name":"结晶螺旋树","label":"结晶螺旋树","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"结晶螺旋树"}}}},
@@ -245,16 +264,19 @@
                 {"name":"青云观","label":"青云观","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"青云观"}}}},
                 {"name":"源水大社","label":"源水大社","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"源水大社"}}}},
                 {"name":"海之宫遗迹","label":"海之宫遗迹","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"海之宫遗迹"}}}},
-                {"name":"机神山","label":"机神山","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"机神山"}}}}
+                {"name":"机神山","label":"机神山","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"机神山"}}}},
+                {"name":"永恒花庭","label":"永恒花庭","pipeline_override":{"DungeonSettingMap":{"attach":{"map":"永恒花庭"}}}}
             ]
         },
         "日常副本难度": {
-            "type": "select", "label": "日常副本难度", "default_case": "炼狱",
+            "type": "select", "label": "日常副本难度", "default_case": "自动选择最高已解锁难度",
+            "description": "自动时优先打最新已开放的地图，再依次检查炼狱、噩梦、困难、普通。指定副本时只检查指定地图。",
             "cases": [
                 {"name":"炼狱","label":"炼狱","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"炼狱"}}}},
                 {"name":"噩梦","label":"噩梦","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"噩梦"}}}},
                 {"name":"困难","label":"困难","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"困难"}}}},
-                {"name":"普通","label":"普通","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"普通"}}}}
+                {"name":"普通","label":"普通","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"普通"}}}},
+                {"name":"自动选择最高已解锁难度","label":"自动选择最高已解锁难度","pipeline_override":{"DungeonSettingDifficulty":{"attach":{"difficulty":"自动"}}}}
             ]
         },
         "日常副本次数": {
@@ -760,6 +782,45 @@
                 }
             ]
         },
+        "公会战": {
+            "type":"select","label":"公会战（仅周一、三、五）","default_case":"关闭",
+            "description":"自动进攻会消耗本场挑战次数。只预览会扫描名单但不进攻。始终核对我的进攻记录，避免重复挑战。",
+            "cases":[
+                {"name":"关闭","label":"关闭","pipeline_override":{"GuildWarMode":{"attach":{"mode":"off"}}}},
+                {"name":"只预览","label":"只预览","pipeline_override":{"GuildWarMode":{"attach":{"mode":"preview"}}}},
+                {"name":"自动进攻","label":"自动进攻","pipeline_override":{"GuildWarMode":{"attach":{"mode":"attack"}}}}
+            ]
+        },
+        "公会战进攻次数": {
+            "type":"select","label":"每场总进攻次数（含手动）","default_case":"3",
+            "cases":[
+                {"name":"3","label":"3 次","pipeline_override":{"GuildWarLimit":{"attach":{"limit":3}}}},
+                {"name":"2","label":"2 次","pipeline_override":{"GuildWarLimit":{"attach":{"limit":2}}}},
+                {"name":"1","label":"1 次","pipeline_override":{"GuildWarLimit":{"attach":{"limit":1}}}}
+            ]
+        },
+        "公会战策略": {
+            "type":"select","label":"公会战选敌策略","default_case":"稳妥击破",
+            "cases":[
+                {"name":"稳妥击破","label":"稳妥击破（仅低于自身战力）","pipeline_override":{"GuildWarStrategy":{"attach":{"strategy":"safe"}}}},
+                {"name":"收益最大化","label":"收益最大化（无弱敌时允许挑战强敌）","pipeline_override":{"GuildWarStrategy":{"attach":{"strategy":"reward"}}}},
+                {"name":"收割残血","label":"收割残血（血量最低优先）","pipeline_override":{"GuildWarStrategy":{"attach":{"strategy":"finish"}}}}
+            ]
+        },
+        "公会战优先低战力": {
+            "type":"switch","label":"公会战优先低战力","default_case":"Yes",
+            "cases":[
+                {"name":"Yes","label":"开启","pipeline_override":{"GuildWarWeak":{"attach":{"weak":true}}}},
+                {"name":"No","label":"关闭","pipeline_override":{"GuildWarWeak":{"attach":{"weak":false}}}}
+            ]
+        },
+        "公会战优先残血": {
+            "type":"switch","label":"公会战优先残血","default_case":"Yes",
+            "cases":[
+                {"name":"Yes","label":"开启","pipeline_override":{"GuildWarWounded":{"attach":{"wounded":true}}}},
+                {"name":"No","label":"关闭","pipeline_override":{"GuildWarWounded":{"attach":{"wounded":false}}}}
+            ]
+        },
         "公会首领次数": {
             "type": "input",
             "label": "挑战公会首领次数",
@@ -846,7 +907,7 @@
         "体力消耗模式": {
             "type": "select",
             "label": "体力消耗模式",
-            "description": "选择固定次数，或自动把采集次数调整到当前体力可承担的最大值（每次消耗5点）。",
+            "description": "固定次数按设置的总次数采集，耗尽模式按剩余体力采集。新版托管单轮次数受限时会分批执行，每轮复核体力消耗。支持 300、600 上限及最多 1200 点累计体力。",
             "default_case": "固定次数",
             "cases": [
                 {

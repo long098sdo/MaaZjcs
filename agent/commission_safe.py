@@ -5,7 +5,58 @@ from types import SimpleNamespace
 from maa.custom_action import CustomAction
 from collab_activity import ContextController,_capture
 from navigation_guard import click_box, locate
-from energy_verified import read_ratio, SUPPORTED_STAMINA_LIMITS
+from energy_verified import read_ratio, valid_stamina_cost, valid_balance, COLLECTION_UNIT
+
+
+def wait_for_hosting(ctx, controller, total, attempts, collect):
+    # Keep the original minimum for combat. Allow longer routes and a bounded
+    # extension when the map counter is still advancing near the deadline.
+    started = time.monotonic()
+    budget = min(480, max(180, 90 + attempts * 15))
+    deadline = started + budget
+    peak, dialogue_steps = -1, 0
+    low_since = None
+    print(f'[委托] 本轮预计等待上限{budget}秒，按实际进度调整',flush=True)
+    while time.monotonic() < deadline:
+        time.sleep(3)
+        frame = _capture(controller)
+        dialogue = locate(ctx, 'Chat', frame)
+        if dialogue:
+            low_since = None
+            dialogue_steps += 1
+            if dialogue_steps > 12 or not click_box(controller, dialogue):
+                raise RuntimeError('委托地图剧情未能推进')
+            continue
+        try:
+            progress, maximum, gear = map_tracker(ctx,frame)
+        except RuntimeError:
+            low_since = None
+            continue
+        if maximum != total or progress < peak:
+            low_since = None
+            continue
+        if progress == total:
+            return gear
+        now = time.monotonic()
+        if progress > peak:
+            peak, low_since = progress, None
+            deadline = min(started+600, max(deadline, now+75))
+            print(f'[委托] 当前进度 {progress}/{total}',flush=True)
+        if not collect:
+            continue
+        try:
+            remaining, cap = read_ratio(ctx,frame,'EnergyMainNumbers')
+        except RuntimeError:
+            low_since = None
+            continue
+        if not valid_balance(remaining,cap) or remaining >= COLLECTION_UNIT:
+            low_since = None
+        elif low_since is None:
+            low_since = now
+        elif now-low_since >= 15:
+            raise RuntimeError(f'体力不足：剩{remaining}点，采集需{COLLECTION_UNIT}点，'
+                               f'进度{progress}/{total}未完成，保留委托，不取消托管')
+    raise RuntimeError(f'托管超时，进度{peak if peak>=0 else "未知"}/{total}，不切换页面')
 
 def rect(box):
     return (box.x,box.y,box.w,box.h) if hasattr(box,'x') else tuple(box)
@@ -342,29 +393,13 @@ class CommissionSafe(CustomAction):
         else:valid_amount=values==[str(total-done)]
         if 0 <= available < cost and cost > 0:
             raise RuntimeError(f'体力不足：托管需要{cost}点，当前只有{available}点；请将委托排在耗尽体力的任务之前')
-        if not (0<=done<total==map_total and 0<cost<=available<=max(SUPPORTED_STAMINA_LIMITS) and valid_amount):
+        if not (0<=done<total==map_total and valid_stamina_cost(cost, available) and valid_amount):
             raise RuntimeError(f'托管进度、数量或体力不明确：{done}/{total}，{cost}/{available}，{values}')
         start=self.wait(ctx,controller,'CommissionCollectStart' if collect else 'CommissionHostStart')
         bx,by,bw,bh=rect(start.box)
         if not controller.post_click(bx+bw//2,by+bh//2).wait().succeeded:raise RuntimeError('托管启动失败')
         print(f'[委托] {kind} {title}：托管{values[0]}次，预计体力{cost}/{available}',flush=True)
-        deadline=time.monotonic()+180
-        dialogue_steps = 0
-        while time.monotonic()<deadline:
-            time.sleep(3)
-            frame = _capture(controller)
-            dialogue = locate(ctx, 'Chat', frame)
-            if dialogue:
-                dialogue_steps += 1
-                if dialogue_steps > 12 or not click_box(controller, dialogue):
-                    raise RuntimeError('委托地图剧情未能推进')
-                print('[委托] 已推进地图剧情，继续核对托管进度', flush=True)
-                continue
-            try:
-                progress,maximum,gear=map_tracker(ctx,frame)
-                if maximum==total and progress==total:break
-            except RuntimeError:pass
-        else:raise RuntimeError('托管未确认完成，停止且不切换页面')
+        gear=wait_for_hosting(ctx,controller,total,int(values[0]),collect)
         # Completion counter can update before hosting ends; inspect the gear
         # and require the original Start button, not the End hosting button.
         time.sleep(2)

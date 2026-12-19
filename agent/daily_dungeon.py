@@ -15,6 +15,54 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
+LEVELS = ('普通', '困难', '噩梦', '炼狱')
+MAP_NAME = re.compile(r'[一-鿿]{2,12}')
+
+
+def map_cards(items):
+    """Card titles are centered and much taller than descriptions and timers."""
+    lines, locked = {}, []
+    for item in items:
+        x,y,w,h = item.box
+        title = re.sub(r'\s+', '', item.text)
+        if '倒计时' in title or '解锁条件' in title:
+            locked.append(y+h//2)
+        elif (item.score >= .76 and re.fullmatch('[一-鿿]+',title)
+              and 42 <= h <= 82 and 165 <= y+h//2 <= 1100):
+            center = y+h//2
+            line = next((row for row in lines if abs(row-center)<20), center)
+            lines.setdefault(line,[]).append((x,x+w,title))
+    names = []
+    for y, parts in lines.items():
+        parts.sort()
+        name = ''.join(part[2] for part in parts)
+        if (MAP_NAME.fullmatch(name) and abs(parts[0][0]+parts[-1][1]-720)<=92
+                and parts[-1][1]-parts[0][0]>=max(100,48*min(8,len(name)))
+                and all(abs(y-c)>115 for c in locked)):
+            names.append((name,y))
+    # The countdown marks the frontier. There may be several locked pages below it.
+    return sorted(names,key=lambda pair:-pair[1]), min(locked,default=None)
+
+
+def card_locked(frame, y):
+    # The unreleased cards have a grey padlock instead of the rating badge.
+    roi = frame[y-125:y-55,630:684,:3]
+    mask = np.uint8((roi.min(axis=2)>110) & (np.ptp(roi,axis=2)<30))
+    for c in cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)[0]:
+        _,_,w,h = cv2.boundingRect(c)
+        if 26 <= w <= 36 and 29 <= h <= 41 and cv2.contourArea(c)>450:
+            return True
+    return False
+
+
+def tab_locked(frame, point):
+    # The small padlock sits above/right of a grey tab label. Ignore yellow selected tabs.
+    x,y = point
+    roi = frame[y-30:y-3,x+25:x+44,:3]
+    require(roi.shape[:2] == (27,19), '难度按钮位置异常')
+    return np.mean((roi.min(axis=2)>110) & (np.ptp(roi,axis=2)<32)) > .22
+
+
 def quota(rows):
     values = [int(m[1]) for s in rows
               if (m := re.fullmatch(r'每日领奖次数[:：]([012])/2', s))]
@@ -85,10 +133,16 @@ class Session:
         require(self.minimum in ('S', 'A', 'B'), '最低领奖评级无效')
         self.name, self.level = opt['map'], opt['difficulty']
         self.target, self.like = opt['target'], opt['like']
+        def setting(key, default):
+            node = context.get_node_data('DungeonSetting'+key.title()) or {}
+            return (node.get('attach') or {}).get(key,default)
+        self.mode = 'fixed' if legacy else setting('mode','fixed')
+        self.purchase = setting('purchase',False)
+        require(self.mode in ('playable', 'fixed') and type(self.purchase) is bool,
+                '选图或购买设置无效')
         require(type(self.target) is int and 1 <= self.target <= 4 and type(self.like) is bool
-                and self.level in ('普通', '困难', '噩梦', '炼狱')
-                and re.fullmatch('[一-鿿]{2,10}', self.name), '副本参数无效')
-        print(f'[日常副本] {self.name}·{self.level}，目标 {self.target} 次，最低评级 {self.minimum}，点赞 {self.like}', flush=True)
+                and self.level in (*LEVELS, '自动') and MAP_NAME.fullmatch(self.name), '副本参数无效')
+        print(f'[日常副本] {self.level}，目标 {self.target} 次，最低评级 {self.minimum}，点赞 {self.like}', flush=True)
 
     def frame(self):
         require(not self.ctx.tasker.stopping, '已停止')
@@ -130,31 +184,109 @@ class Session:
         self.tap(154, 228)
         return self.wait('Back', '馈赠')
 
+    def cards(self, f):
+        require('馈赠' in self.read(f,'Back') and '日常副本' in self.read(f,'Header'),
+                '已离开副本列表')
+        result = self.ctx.run_recognition('DungeonMaps', f)
+        return map_cards(getattr(result,'all_results',[]) or [])
+
+    def scroll(self, newer):
+        start,end = (895,360) if newer else (350,875)
+        require(not self.ctx.tasker.stopping and
+                self.ctrl.post_swipe(350,start,350,end,700).wait().succeeded,'副本翻页失败')
+        time.sleep(1.4)
+        return self.frame()
+
+    def newest_page(self, f):
+        previous = None
+        for _ in range(20):
+            cards, timer = self.cards(f)
+            if timer is not None:
+                return f
+            if cards and previous and len(cards)==len(previous) and all(
+                    a==b and abs(y-z)<32 for (a,y),(b,z) in zip(cards,previous)):
+                return f
+            previous = cards
+            f = self.scroll(True)
+        raise ValueError('无法确认副本列表底部')
+
+    def verify_map(self, f, attempted=None):
+        title = {re.sub('[^一-鿿]', '', s) for s in self.read(f, 'Title')}
+        require(self.name in title or any(self.name+d in title for d in LEVELS),
+                '详情标题与地图卡片不符')
+        if attempted:
+            # A low-confidence difficulty label may be absent. A conflicting one
+            # can mean the previous tab is still visible after the tap.
+            require(not any(d != attempted and (d in title or self.name+d in title)
+                            for d in LEVELS), '未切换到目标难度')
+
+    def try_level(self, f):
+        self.verify_map(f)
+        tabs = self.read(f,'Tabs')
+        require('普通' in tabs, '难度栏识别不完整')
+        levels = reversed(LEVELS) if self.level == '自动' else (self.level,)
+        for level in levels:
+            if level not in tabs or tab_locked(f, tabs[level]):
+                continue
+            if level+'副本奖励' not in self.read(f, 'Reward'):
+                self.tap(*tabs[level])
+                f = self.frame()
+            # A tab may be clickable even when its entry conditions aren't met.
+            if ('解锁条件' in self.read(f, 'Reward') and
+                    '解锁条件未达成' in self.read(f, 'Locked')):
+                self.verify_map(f, level)
+                print(f'[日常副本] {self.name}·{level} 未解锁', flush=True)
+                continue
+            self.level = level
+            self.detail()
+            return True
+        return False
+
     def select(self, f):
-        for direction in (1, -1):
-            previous = None
-            for _ in range(9):
-                cards = self.read(f, 'Maps')
-                if self.name in cards:
-                    self.tap(*cards[self.name])
-                    detail = self.wait('Match', '匹配')
-                    tabs = self.read(detail, 'Tabs')
-                    require(self.level in tabs, '指定难度没有开放或无法识别')
-                    if self.level+'副本奖励' not in self.read(detail, 'Reward'):
-                        self.tap(*tabs[self.level])
-                    self.detail()
-                    return
-                signature = sorted((k, y//36) for k, (_, y) in cards.items()
-                                   if len(k) >= 3 and '倒计时' not in k)
-                if signature == previous:
+        auto = self.mode == 'playable'
+        f = self.newest_page(f)
+        seen = set()
+        previous = None
+        for _ in range(48):
+            cards,timer = self.cards(f)
+            candidates = [(n,y) for n,y in cards if n not in seen and (auto or n == self.name)
+                          and (timer is None or y<timer) and not card_locked(f,y)]
+            if not candidates:
+                signature = tuple(n for n,_ in cards)
+                if previous == signature:
                     break
                 previous = signature
-                require('馈赠' in self.read(f, 'Back'), '已离开地图列表')
-                require(self.ctrl.post_swipe(350, 640-direction*285, 350, 640+direction*285,
-                                             480).wait().succeeded, '翻页失败')
-                time.sleep(1)
-                f = self.frame()
-        raise ValueError('未找到 '+self.name)
+                f = self.scroll(False)
+                continue
+            name,y = candidates[0]
+            seen.add(name)
+            # Momentum after swiping can shift cards after the first capture.
+            for _ in range(4):
+                fresh = self.frame()
+                current, frontier = self.cards(fresh)
+                positions = [z for n,z in current if n==name and not card_locked(fresh,z)
+                             and (frontier is None or z<frontier)]
+                if len(positions)==1:
+                    previous_y,y = y,positions[0]
+                    if abs(previous_y-y)<22:
+                        break
+                time.sleep(.35)
+            else:
+                raise ValueError('未能稳定确认地图卡片：'+name)
+            self.name = name
+            print(f'[日常副本] 检查地图 {name}',flush=True)
+            self.tap(360,y)
+            detail = self.frame()
+            if '馈赠' in self.read(detail,'Back'):
+                raise ValueError('未进入副本详情：'+name)
+            if self.try_level(detail):
+                print(f'[日常副本] 已复核 {name}·{self.level}',flush=True)
+                return
+            print(f'[日常副本] {name} 未开放 {self.level}',flush=True)
+            self.tap(71,1215)
+            f = self.wait('Back','馈赠')
+            require(auto, '指定副本的难度尚未开放')
+        raise ValueError('没有可打副本：'+self.level if auto else '未找到已开放的指定副本：'+self.name)
 
     def detail(self):
         f = self.wait('Match', '匹配')
@@ -170,6 +302,8 @@ class Session:
             require(left == 0, '耗尽提示与列表不符')
             return 4, 0
         require(quota(q) == left, '详情与列表次数不符')
+        if not self.purchase:
+            return 2-left,left
         if self.target <= 2 and not left:
             return 2, 0
         # OCR sometimes drops the tiny plus. Only use the fallback inside its yellow circle.
@@ -208,28 +342,48 @@ class Session:
         self.tap(*self.read(f, 'Match')['匹配'])
         deadline = time.monotonic()+600
         accepted = False
+        idle_since = None
+        last_accept = None
         while time.monotonic() < deadline:
             f = self.frame()
             if accepted and '领取奖励' in self.read(f, 'Claim') and '掉落奖励' in self.read(f, 'Summary'):
                 return f
             buttons = self.read(f, 'Accept')
             match = self.read(f, 'Match')
+            if '取消匹配' in match:
+                last_accept = None
             accept = buttons.get('接受') or match.get('接受')
             if accept:
+                idle_since = None
                 team = self.read(f, 'Team')
                 title = re.sub('[^一-鿿]', '', ''.join(sorted(team,key=team.get)))
-                if self.name+self.level not in title:
+                if (self.name+self.level not in title or
+                        (last_accept is not None and time.monotonic()-last_accept<3)):
                     time.sleep(.2)
                     continue
                 self.tap(*accept)
+                last_accept = time.monotonic()
                 # A teammate timeout can return us to the queue without a new match tap.
                 if not accepted:
                     deadline = time.monotonic()+560
                 accepted = True
                 print('[日常副本] 已接受匹配，等待队伍就绪及结算', flush=True)
                 continue
-            if '匹配' in match and '日常副本' in self.read(f, 'Header'):
-                raise ValueError('排队已结束，未进入战斗')
+            # The transparent team animation exposes the underlying Match button.
+            # Only a sustained return to this exact detail screen is a queue exit.
+            if ('匹配' in match and '取消匹配' not in match
+                    and '日常副本' in self.read(f, 'Header')
+                    and not any('进入' in s for s in self.read(f,'Team'))
+                    and self.level+'副本奖励' in self.read(f,'Reward')
+                    and any(re.sub('[^一-鿿]', '', s) in (self.name,self.name+self.level)
+                            for s in self.read(f,'Title'))):
+                now = time.monotonic()
+                if idle_since is None:
+                    idle_since = now
+                if now-idle_since >= 4 and (last_accept is None or now-last_accept >= 25):
+                    raise ValueError('已稳定返回副本详情页，未进入战斗')
+            else:
+                idle_since = None
             time.sleep(1 if accepted else .35)
         cancel = self.read(self.frame(), 'Match').get('取消匹配')
         if cancel:
@@ -308,6 +462,9 @@ class Session:
         return True
 
     def run(self):
+        if not self.purchase and self.target > 2:
+            print('[日常副本] 晨星购买关闭，本次最多领取 2 次',flush=True)
+            self.target = 2
         left = quota(self.read(self.open_list(), 'Header'))
         if left == 0 and self.target <= 2:
             return False
@@ -315,7 +472,8 @@ class Session:
         done, left = self.prepare(left)
         if done >= self.target:
             return False
-        if not self.settle(self.battle(left), left):
+        claimed = self.settle(self.battle(left), left)
+        if not claimed:
             return True
         print(f'[日常副本] 已完成 {done+1}/{self.target}', flush=True)
         return done+1 < self.target

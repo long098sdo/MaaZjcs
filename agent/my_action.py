@@ -8,6 +8,7 @@ from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
 from guild_friendship import GuildFriendshipCollect
+from guild_war import GuildWar
 from store_refresh import StoreBulkPurchase, StoreRefresh
 from navigation_guard import NavigationGuard, StoreSearch, BoundedMapSwipe
 from material_quick import MaterialQuickDig
@@ -34,6 +35,7 @@ from energy_verified import EnergySelectAll, EnergyRecordPlan, EnergyVerifyConsu
 from friend_rewards import FriendRewards
 AgentServer.register_custom_action('friend_rewards', FriendRewards())
 from prize_runner import PrizeRunner
+from energy_verified import begin_energy, daily_shortfall
 AgentServer.register_custom_action('prize_regions', PrizeRunner())
 AgentServer.register_custom_action('energy_wait_consumption',EnergyWaitConsumption())
 AgentServer.register_custom_action('energy_select_all_verified',EnergySelectAll())
@@ -44,6 +46,7 @@ AgentServer.register_custom_action('daily_activity_runner', DailyActivityRunner(
 AgentServer.register_custom_action('daily_dungeon', DailyDungeon())
 
 AgentServer.register_custom_action('guild_friendship_collect', GuildFriendshipCollect())
+AgentServer.register_custom_action('guild_war', GuildWar())
 AgentServer.register_custom_action('store_bulk_purchase', StoreBulkPurchase())
 AgentServer.register_custom_action('store_refresh_verified', StoreRefresh())
 AgentServer.register_custom_action('navigation_guard', NavigationGuard())
@@ -174,6 +177,8 @@ class VerificationCheckpoint(CustomAction):
             return False
 
         if operation == "reset":
+            if task == "使用体力":
+                begin_energy(context)
             _verification_checkpoints[task] = set()
             print(f"[任务复核] {task}：已开始记录关键步骤")
             return True
@@ -231,6 +236,7 @@ class DailyTaskSelectionAudit(CustomAction):
             print("[日常任务复核] 未获得任何已勾选任务，拒绝放行复核")
             return False
         selected, ignored = _daily_incomplete_selected_entries(detail.all_results, enabled_entries)
+        daily_shortfall(context, '消耗30点体力' in selected)
         if ignored:
             print(f"[日常任务复核] 未启用或次数设为0，保持不执行：{', '.join(dict.fromkeys(ignored))}")
         if selected:

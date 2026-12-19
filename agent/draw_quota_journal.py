@@ -5,7 +5,12 @@ does not click, infer a reset time, or assign unexplained manual draws.
 """
 import json
 import os
-import msvcrt
+try:
+    import msvcrt
+    fcntl = None
+except ImportError:
+    msvcrt = None
+    import fcntl
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -33,7 +38,10 @@ class QuotaJournal:
                 lock.flush()
             lock.seek(0)
             try:
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                if msvcrt is not None:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError as exc:
                 raise ValueError('已有同账号任务运行，禁止并发抽取') from exc
             try:
@@ -42,7 +50,10 @@ class QuotaJournal:
             finally:
                 self._locked = False
                 lock.seek(0)
-                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+                if msvcrt is not None:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
 
     def read(self):
         try:

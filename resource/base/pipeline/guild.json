@@ -427,11 +427,23 @@
         "post_delay": 2000,
         "max_hit": 1
     },
+    "GuildWarMode": {"attach":{"mode":"off"}},
+    "GuildWarLimit": {"attach":{"limit":3}},
+    "GuildWarStrategy": {"attach":{"strategy":"safe"}},
+    "GuildWarWeak": {"attach":{"weak":true}},
+    "GuildWarWounded": {"attach":{"wounded":true}},
+    "GuildWarScreen": {"recognition":{"type":"OCR","param":{"roi":[0,0,720,1280],"expected":[".+"]}}},
     "EnterBossPage": {
+        "recognition":{"type":"OCR","param":{"roi":[0,113,715,800],"expected":["公会讨伐","会讨伐"]}},
+        "action":{"type":"Custom","param":{"custom_action":"guild_war"}},
+        "next":["GuildOpenBossAfterWar"],
+        "max_hit":1
+    },
+    "GuildOpenBossAfterWar": {
         "recognition": {
             "type": "OCR",
             "param": {
-                "roi": [90, 150, 540, 760],
+                "roi": [0, 113, 715, 800],
                 "expected": [
                     "公会讨伐",
                     "会讨伐"

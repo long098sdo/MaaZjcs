@@ -50,6 +50,7 @@ class Challenge:
         raise RuntimeError('无法核实羁绊冒险地图和挑战入口')
 
     def fight(self):
+        self.won_stage = None
         self.tap(296, 1097)
         until = time.monotonic()+25
         started = skipped = False
@@ -76,6 +77,10 @@ class Challenge:
                 return False
             if {'战斗胜利','挑战成功','挑战胜利','通关成功','获得奖励'} & result.keys():
                 victory = True
+                stages = [(int(m[1]), int(m[2])) for text in result
+                          if (m := re.search(r'(\d+)-(\d+)$', text))]
+                if len(stages) == 1:
+                    self.won_stage = stages[0]
             if self.on_map(f):
                 return True
             if victory:
@@ -95,6 +100,7 @@ class Challenge:
     def advance(self):
         deadline = time.monotonic()+600
         complete, stage = self.map_state()
+        chapter = None
         for _ in range(10):
             if complete or time.monotonic() >= deadline:
                 break
@@ -104,8 +110,14 @@ class Challenge:
             complete, after = self.map_state()
             if not won or complete:
                 return
-            if stage is None or after is None or after <= stage:
+            win = getattr(self, 'won_stage', None)
+            if (stage == 20 and after == 1 and win and win[1] == 1
+                    and win[0] >= 2 and (chapter is None or win[0] == chapter + 1)):
+                print(f'[羁绊冒险] 已跨章至 {win[0]}-1', flush=True)
+            elif stage is None or after is None or after <= stage:
                 raise RuntimeError('未核实关卡推进，停止重复挑战')
+            if win and win[1] == after:
+                chapter = win[0]
             print(f'[羁绊冒险] 已推进至第 {after} 关', flush=True)
             stage = after
 

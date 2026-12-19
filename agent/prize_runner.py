@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 
 from maa.custom_action import CustomAction
+from energy_verified import daily_shortfall, take_energy_retry
 
 
 REGIONS = (
@@ -42,6 +43,19 @@ class PrizeRunner(CustomAction):
         }}
         return self.succeeded(context.run_task(name, override))
 
+    def retry_daily_energy(self, context):
+        override = take_energy_retry(context)
+        if not override or context.tasker.stopping:
+            return False
+        if not self.succeeded(context.run_task('PrizeRegionRecover')):
+            return False
+        print('[领取奖励] 体力任务仍未完成，按原采集设置补跑一次', flush=True)
+        if context.tasker.stopping or not self.succeeded(context.run_task('Energy', override)):
+            return False
+        if context.tasker.stopping or not self.succeeded(context.run_task('PrizeRegionRecover')):
+            return False
+        return not context.tasker.stopping and self.succeeded(context.run_task('GetTaskPrizeMain'))
+
     def run(self, context, argv):
         failures = []
         try:
@@ -72,8 +86,13 @@ class PrizeRunner(CustomAction):
                 if not daily_enabled:
                     region_required.discard('日常任务无未完成项')
                 try:
+                    audit = entry == 'GetTaskPrizeMain' and daily_enabled
+                    if audit:
+                        daily_shortfall(context, False)
                     result = context.run_task(entry)
                     ok = self.succeeded(result)
+                    if audit and not ok:
+                        ok = self.retry_daily_energy(context)
                     if ok:
                         ok = self.verify(context, region_required)
                 except Exception as error:

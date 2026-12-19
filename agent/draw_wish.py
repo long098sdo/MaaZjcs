@@ -134,6 +134,9 @@ class WishRunner(CustomAction):
                         option = hit(context, tab, frame)
                         if option:
                             click_box(controller, option)
+                        elif (pool == '友情祈愿' and hit(context, 'DrawWishRegularDescriptor', frame)
+                              and (preview := hit(context, 'DrawWishFriendPreview', frame))):
+                            click_box(controller, preview)
                         elif (pool == '高阶祈愿' and hit(context, 'DrawWishRegularDescriptor', frame)
                               and hit(context, 'DrawWishAdvancedPreview', frame)):
                             # The advanced card can be clipped at the left edge;
@@ -161,8 +164,15 @@ class WishRunner(CustomAction):
                             raise ValueError(f'{pool}单次按钮未确认')
                         if number(context, cost_node, frame) != unit:
                             raise ValueError(f'{pool}单次费用与预期不符')
-                        if number(context, balance, frame) < unit:
-                            raise ValueError(f'{pool}道具余额不足')
+                        available = number(context, balance, frame)
+                        if available < unit:
+                            time.sleep(.4)
+                            check = _capture(controller)
+                            if not hit(context, descriptor, check) or number(context, balance, check) != available:
+                                raise ValueError(f'{pool}道具余额不稳定')
+                            print(f'[祈愿] 资源不足，跳过{pool}剩余次数：余额{available}，'
+                                  f'单次需{unit}，已完成{state.pool_counts.get(pool,0)}/{targets[pool]}',flush=True)
+                            break
                         journal.begin(account, state.cycle, current, pool, targets[pool])
                         click_box(controller, button)
                         deadline = time.monotonic() + 25

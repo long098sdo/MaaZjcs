@@ -317,6 +317,9 @@
       }
     }
   },
+  "DrawWishFriendPreview": {
+    "recognition":{"type":"OCR","param":{"roi":[530,1040,190,125],"expected":["^友情祈愿?$"],"threshold":0.8}}
+  },
   "DrawWishFriendTab": {
     "recognition": {
       "type": "OCR",
