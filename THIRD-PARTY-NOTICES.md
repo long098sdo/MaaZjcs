@@ -12,3 +12,29 @@ MaaZjcs 是《杖剑传说》的非官方日常操作辅助工具，通过识别
 随包公开提供的项目图标、界面识别模板和联动图片，应按各自来源核对可分发依据。
 
 正式收录前应准备可访问的源码仓库和发行页，并与 [Mirror 酱](https://github.com/MirrorChyan/docs) 确认 `res_id`、下载上传流程和项目展示资料。候选包用于验收。
+
+## 世界探索、星海巡游和本机视觉脱困
+
+改编自 [gaofeng21cn/zjcs-auto](https://github.com/gaofeng21cn/zjcs-auto/tree/f3856479714c0aa820e07ca6ef64228a4c8e7df1) 的 world_explorer.py、local_vlm_rescue.py 及相关测试。已适配 Windows、MuMu 和本项目的任务接口。
+
+MIT License
+
+Copyright (c) 2026 gaofeng21cn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

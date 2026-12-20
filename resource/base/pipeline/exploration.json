@@ -1,0 +1,17 @@
+{
+    "StarCruise":{"action":{"type":"Custom","param":{"custom_action":"exploration","custom_action_param":{"mode":"star"}}}},
+    "WorldExplorer":{"action":{"type":"Custom","param":{"custom_action":"exploration","custom_action_param":{"mode":"world"}}}},
+    "ExploreText":{"recognition":{"type":"OCR","param":{"roi":[0,0,720,1280],"expected":[".+"]}}},
+    "ExploreCrop":{"recognition":{"type":"OCR","param":{"roi":[610,20,105,70],"expected":[".+"]}}},
+    "ExploreTemplate":{"recognition":{"type":"TemplateMatch","param":{"template":["button/home.png"]}}},
+    "ExploreMinutes":{"attach":{"minutes":10}},
+    "ExploreReserve":{"attach":{"reserve":50}},
+    "ExploreLosses":{"attach":{"losses":2}},
+    "ExploreStory":{"attach":{"story":true}},
+    "ExploreVision":{"attach":{"vision":false}},
+    "ExplorePort":{"attach":{"port":8095}},
+    "ExploreModel":{"attach":{"model":"GUI-Owl-1.5-8B-Instruct"}},
+    "CruiseLimit":{"attach":{"limit":10}},
+    "CruiseFollow":{"attach":{"follow":false}},
+    "CruiseClaim":{"attach":{"claim":true}}
+}

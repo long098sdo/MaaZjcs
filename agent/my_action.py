@@ -8,7 +8,9 @@ from maa.agent.agent_server import AgentServer
 from maa.custom_action import CustomAction
 from maa.context import Context
 from guild_friendship import GuildFriendshipCollect
+from guild_stages import GuildStages
 from guild_war import GuildWar
+from exploration import Exploration
 from store_refresh import StoreBulkPurchase, StoreRefresh
 from navigation_guard import NavigationGuard, StoreSearch, BoundedMapSwipe
 from material_quick import MaterialQuickDig
@@ -47,9 +49,13 @@ AgentServer.register_custom_action('daily_dungeon', DailyDungeon())
 
 AgentServer.register_custom_action('guild_friendship_collect', GuildFriendshipCollect())
 AgentServer.register_custom_action('guild_war', GuildWar())
+AgentServer.register_custom_action('exploration', Exploration())
 AgentServer.register_custom_action('store_bulk_purchase', StoreBulkPurchase())
 AgentServer.register_custom_action('store_refresh_verified', StoreRefresh())
 AgentServer.register_custom_action('navigation_guard', NavigationGuard())
+AgentServer.register_custom_action('guild_stages', GuildStages())
+from mail_attachments import CheckMailAttachments
+AgentServer.register_custom_action('check_mail_attachments', CheckMailAttachments())
 AgentServer.register_custom_action('store_search_bounded', StoreSearch())
 AgentServer.register_custom_action('bounded_map_swipe', BoundedMapSwipe())
 from navigation_guard import FeileNotFound, FeileLeftEdge

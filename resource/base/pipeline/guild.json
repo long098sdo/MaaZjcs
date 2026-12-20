@@ -8,7 +8,7 @@
             }
         },
         "next": [
-            "GuildPrepareMain"
+            "RunGuildStages"
         ]
     },
     "GuildPrepareMain": {
@@ -48,11 +48,10 @@
             "type": "OCR",
             "param": {
                 "roi": [5, 113, 708, 929],
-                "expected": ["大厅", "公会大厅", "公会大[厅厂]", "远征之门", "冶炼工坊", "^田园$", "^鸡舍$", "[藏截]书库"]
+                "expected": ["^(?:(?:公?会)?大[厅厂]|公?会大户)$", "远征之门", "冶炼工坊", "^田园$", "^鸡舍$", "[藏截]书库"]
             }
         },
         "action": { "type": "DoNothing" },
-        "next": ["SearchGuildDonationRight"],
         "timeout": 10000,
         "focus": {
             "Node.Recognition.Failed": {
@@ -61,150 +60,36 @@
             }
         }
     },
-    "SearchGuildDonationRight": {
-        "next": [
-            "[JumpBack]GuildIdleReward",
-            "[JumpBack]GuildHome",
-            "GuildDonationRightEdge",
-            "[JumpBack]SwipeGuildRight",
-            "VerifyGuildDonationStage"
-        ]
+    "RunGuildStages": {
+        "action": {"type":"Custom","param":{"custom_action":"guild_stages"}}
     },
-    "SearchGuildDonationLeft": {
-        "next": [
-            "[JumpBack]GuildIdleReward",
-            "[JumpBack]GuildHome",
-            "GuildDonationLeftEdge",
-            "[JumpBack]SwipeGuildLeft",
-            "VerifyGuildDonationStage"
-        ]
-    },
-    "GuildDonationRightEdge": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "expected": [
-                    "冶炼工坊"
-                ]
-            }
-        },
-        "next": [
-            "SearchGuildDonationLeft"
-        ]
-    },
-    "GuildDonationLeftEdge": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "expected": [
-                    "^田园$"
-                ]
-            }
-        },
-        "next": ["VerifyGuildDonationStage"]
-    },
-    "VerifyGuildDonationStage": {
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "verification_checkpoint",
-                "custom_action_param": {
-                    "task": "公会",
-                    "operation": "verify",
-                    "required": ["捐赠次数已核对"]
-                }
-            }
-        },
-        "next": ["SearchGuildLeft"],
-        "focus": {
-            "Node.Action.Failed": {
-                "content": "公会捐赠复核失败：未进入公会大厅或未确认捐赠次数，已停止后续公会流程",
-                "display": ["log", "toast"]
-            }
-        }
-    },
-    "SearchGuildRight": {
-        "next": [
-            "[JumpBack]GuildIdleReward",
-            "[JumpBack]Farmland",
-            "[JumpBack]HenHouse",
-            "GuildGate",
-            // "[JumpBack]GuildStore",
-            // "[JumpBack]SheepPen",
-            "GuildRightEdge",
-            "[JumpBack]SwipeGuildRight",
-            "VerifyGuildCompleted"
-        ]
-    },
-    "SearchGuildLeft": {
-        "next": [
-            "[JumpBack]GuildIdleReward",
-            "[JumpBack]Farmland",
-            "[JumpBack]HenHouse",
-            // "[JumpBack]GuildStore",
-            // "[JumpBack]SheepPen",
-            "GuildLeftEdge",
-            "[JumpBack]SwipeGuildLeft",
-            "VerifyGuildCompleted"
-        ]
+    "GuildStageStart": {
+        "action": {"type":"DoNothing"},
+        "timeout": 4000
     },
     "GuildRightEdge": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "expected": [
-                    "冶炼工坊"
-                ]
-            }
-        },
-        "next": [
-            "VerifyGuildCompleted"
-        ]
+        "recognition":{"type":"OCR","param":{"roi":[5,113,708,929],"expected":["冶炼工坊"]}}
     },
     "GuildLeftEdge": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "expected": [
-                    "^田园$"
-                ]
-            }
-        },
-        "next": ["SearchGuildRight"]
+        "recognition":{"type":"OCR","param":{"roi":[5,113,708,929],"expected":["^田园$"]}}
     },
-    "SwipeGuildRight": {
-        "next": [
-            "SwipeRight"
-        ],
-        "max_hit": 8
-    },
-    "SwipeGuildLeft": {
-        "next": [
-            "SwipeLeft"
-        ],
-        "max_hit": 8
+    "GuildHallImage": {
+        "recognition":{"type":"TemplateMatch","param":{
+            "roi":[0,300,720,435],"template":["button/guild_hall_facade.png"],"threshold":[0.86]
+        }},
+        "action":{"type":"Click","param":{"target_offset":[65,215,-130,-180]}},
+        "next":["DonateButton"],
+        "timeout": 6000,
+        "post_delay": 1000,
+        "max_hit": 1
     },
     "GuildHome": {
-        "recognition": {
-            "type": "OCR",
-            "param": {
-                "roi": [
-                    5,
-                    113,
-                    708,
-                    929
-                ],
-                "expected": [
-                    "^(?:公会)?大[厅厂]$"
-                ]
-            }
-        },
-        "action": {
-            "type": "Click"
-        },
-        "next": [
-            "DonateButton"
-        ],
+        "recognition":{"type":"OCR","param":{
+            "roi":[5,566,708,140],"expected":["^(?:(?:公?会)?大[厅厂]|公?会大户)$"]
+        }},
+        "action":{"type":"Click"},
+        "next":["DonateButton"],
+        "timeout": 6000,
         "post_delay": 1000,
         "max_hit": 1
     },
@@ -284,10 +169,10 @@
         "action": {
             "type": "Click"
         },
+        "timeout": 6000,
         "next": [
             "StopDonate",
-            "[JumpBack]Donate",
-            "FinishDonate"
+            "[JumpBack]Donate"
         ],
         "post_delay": 2000
     },
@@ -353,22 +238,6 @@
             "End"
         ],
         "post_delay": 1000
-    },
-    "FinishDonate": {
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [
-                    307,
-                    1052,
-                    106,
-                    48
-                ]
-            }
-        },
-        "next": [
-            "MarkGuildDonationCompleted"
-        ]
     },
     "MarkGuildDonationCompleted": {
         "action": {
@@ -736,7 +605,7 @@
                 "custom_action_param": { "task": "公会", "operation": "mark", "checkpoint": "首领挑战次数已核对" }
             }
         },
-        "next": ["LeaveGuildBossPage", "VerifyGuildCompleted"]
+        "next": ["LeaveGuildBossPage", "End"]
     },
   "LeaveGuildBossPage": {
         "recognition": {
@@ -756,7 +625,6 @@
             "type": "Click",
             "param": { "target_offset": [18, 17, -36, -34] }
         },
-        "next": ["VerifyGuildCompleted"],
         "post_delay": 1000
     },
     "VerifyGuildBossActionDone": {
@@ -787,7 +655,7 @@
                 "custom_action_param": { "task": "公会", "operation": "mark", "checkpoint": "首领挑战次数已核对" }
             }
         },
-        "next": ["LeaveGuildBossPage", "VerifyGuildCompleted"]
+        "next": ["LeaveGuildBossPage", "End"]
     },
     "VerifyGuildCompleted": {
         "action": {
@@ -803,7 +671,7 @@
         },
         "focus": {
             "Node.Action.Failed": {
-                "content": "公会复核失败：捐赠、首领挑战、田园、鸡舍友情币或挂机奖励仍有步骤未确认",
+                "content": "公会部分步骤未完成，请查看分项复核日志",
                 "display": ["log", "toast"]
             }
         }
